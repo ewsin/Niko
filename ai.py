@@ -1,7 +1,7 @@
 import google.generativeai as genai
 import streamlit as st
 
-# Sayfa tasarımı
+# Sayfa tasarımı (En başta çağrılmalı)
 st.set_page_config(page_title="Niko", page_icon="🦄")
 st.title("🦄 Niko:ALLSTAR")
 
@@ -29,6 +29,7 @@ st.markdown(
 
 # -------------------------------------
 # API Anahtarını Streamlit Secrets üzerinden alıyoruz
+# (Secrets dosyanızda anahtar adı "API_KEY" veya "GOOGLE_API_KEY" hangisiyse buraya yazın)
 genai.configure(api_key=st.secrets["API_KEY"])
 
 # Optimize edilmiş sistem komutu
@@ -46,15 +47,17 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 3. Şablon Kod: Sadece ilgili komutun kısa taslağını göster (tam kod yok).
 4. Harekete Geçirici Soru: Kodu kendi projesine uyarlaması için bir soru sor."""
 
-# Hız optimizasyonu yapılmış model tanımı
+# Hız optimizasyonu yapılmış model tanımı (gemini-1.5-flash en kararlı ve hızlısıdır)
 model = genai.GenerativeModel(
-    model_name="gemini-2.5-flash", system_instruction=sistem_komutu
+    model_name="gemini-1.5-flash", system_instruction=sistem_komutu
 )
 
-# Sohbet hafızasını başlatma
+# Sohbet hafızasını ve oturumunu başlatma (Tek seferde güvenli başlatma)
+if "chat_session" not in st.session_state:
+    st.session_state.chat_session = model.start_chat(history=[])
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
-    st.session_state.chat_session = model.start_chat(history=[])
 
 # Sayfa yenilendiğinde eski mesajları ekranda gösterme
 for message in st.session_state.messages:
@@ -63,14 +66,17 @@ for message in st.session_state.messages:
 
 # Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
+    # Kullanıcı mesajını ekrana bas ve hafızaya kaydet
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
     # Gemini'den yanıt alma
     with st.chat_message("assistant"):
-        response = st.session_state.chat_session.send_message(prompt)
-        st.markdown(response.text)
+        with st.spinner("Niko atölyede düşünüyor..."):
+            response = st.session_state.chat_session.send_message(prompt)
+            st.markdown(response.text)
 
+    # Asistan yanıtını hafızaya kaydet
     st.session_state.messages.append(
         {"role": "assistant", "content": response.text}
     )
