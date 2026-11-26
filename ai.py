@@ -49,7 +49,7 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 
 # Hız optimizasyonu yapılmış model tanımı (gemini-1.5-flash en kararlı ve hızlısıdır)
 model = genai.GenerativeModel(
-    model_name="gemini-1.5-flash", system_instruction=sistem_komutu
+    model_name="gemini-3.5-flash-lite", system_instruction=sistem_komutu
 )
 
 # Sohbet hafızasını ve oturumunu başlatma (Tek seferde güvenli başlatma)
