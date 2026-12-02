@@ -9,17 +9,14 @@ st.title("🦄 Niko:ALLSTAR")
 st.markdown(
     """
     <style>
-    /* Ana sayfa arka plan rengi */
     .stApp {
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Sohbet giriş çubuğunun (chat input) arka planı */
     .stChatInputContainer input {
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Başlık rengini özelleştirme */
     h1 {
         color: #8B0000 !important;
     }
@@ -31,7 +28,6 @@ st.markdown(
 # Yeni SDK ile İstemci (Client) Tanımlama
 client = genai.Client(api_key=st.secrets["API_KEY"])
 
-# Optimize edilmiş sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine Arduino öğreten heyecanlı, sabırlı ve bilge bir asistansın.
 
 KİMLİK VE KURALLAR:
@@ -46,36 +42,32 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 3. Şablon Kod: Sadece ilgili komutun kısa taslağını göster (tam kod yok).
 4. Harekete Geçirici Soru: Kodu kendi projesine uyarlaması için bir soru sor."""
 
-# Sohbet oturumunu ve mesaj geçmişini başlatma (Yeni SDK yapılandırması)
+# Sohbet oturumunu ve mesaj geçmişini güvenli başlatma
 if "chat_session" not in st.session_state:
     st.session_state.chat_session = client.chats.create(
-        model="gemini-3.5-flash-lite",  # Veya "gemini-1.5-flash"
+        model="gemini-2.5-flash",  # veya kullandığınız model adı (örn: gemini-1.5-flash)
         config=types.GenerateContentConfig(
-            system_instruction=sistem_komutu,
-        ),
+            system_instruction=sistem_komutu
+        )
     )
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Sayfa yenilendiğinde eski mesajları ekranda gösterme
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
-    # Kullanıcı mesajını ekrana bas ve hafızaya kaydet
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
+            # Mesajı gönderirken oturumun aktif olduğundan emin olunur
             response = st.session_state.chat_session.send_message(prompt)
             st.markdown(response.text)
 
-    # Asistan yanıtını hafızaya kaydet
     st.session_state.messages.append(
         {"role": "assistant", "content": response.text}
     )
