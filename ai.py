@@ -1,4 +1,5 @@
 from google import genai
+from google.genai import types
 import streamlit as st
 
 # Sayfa tasarımı
@@ -27,9 +28,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# -------------------------------------
 # Yeni SDK ile İstemci (Client) Tanımlama
-# (Secrets dosyanızdaki anahtar adı "API_KEY" veya "GOOGLE_API_KEY" olabilir)
 client = genai.Client(api_key=st.secrets["API_KEY"])
 
 # Optimize edilmiş sistem komutu
@@ -50,8 +49,10 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 # Sohbet oturumunu ve mesaj geçmişini başlatma (Yeni SDK yapılandırması)
 if "chat_session" not in st.session_state:
     st.session_state.chat_session = client.chats.create(
-        model="gemini-1.5-flash",
-        config={"system_instruction": sistem_komutu}
+        model="gemini-2.5-flash",  # Veya "gemini-1.5-flash"
+        config=types.GenerateContentConfig(
+            system_instruction=sistem_komutu,
+        ),
     )
 
 if "messages" not in st.session_state:
