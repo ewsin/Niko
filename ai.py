@@ -1,6 +1,7 @@
 from google import genai
 from google.genai import types
 import streamlit as st
+import time
 
 # Sayfa tasarımı
 st.set_page_config(page_title="Niko", page_icon="🦄")
@@ -61,48 +62,61 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma ve kelime kelime (daktilo efektiyle) yazdırma
+    # Gemini'den yanıt alma ve 503 yoğunluk hatalarına karşı yeniden deneme mantığı
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
-            try:
-                # Streamlit geçmişini SDK'nın beklediği formata dönüştür
-                chat_history = []
-                for msg in st.session_state.messages[:-1]:
-                    role = "user" if msg["role"] == "user" else "model"
-                    chat_history.append(
-                        types.Content(
-                            role=role,
-                            parts=[types.Part.from_text(text=msg["content"])],
-                        )
+            response_stream = None
+            success = False
+            max_retries = 3
+            
+            # Streamlit geçmişini SDK'nın beklediği formata dönüştür
+            chat_history = []
+            for msg in st.session_state.messages[:-1]:
+                role = "user" if msg["role"] == "user" else "model"
+                chat_history.append(
+                    types.Content(
+                        role=role,
+                        parts=[types.Part.from_text(text=msg["content"])],
                     )
-
-                # Güncel model ve yapılandırma ile yeni bir chat oturumu başlat
-                chat = client.chats.create(
-                    model="gemini-3.5-flash-lite",
-                    history=chat_history,
-                    config=types.GenerateContentConfig(
-                        system_instruction=sistem_komutu
-                    ),
                 )
 
-                # Yanıtı akış (stream) şeklinde alıyoruz
-                response_stream = chat.send_message_stream(prompt)
+            # Yoğunluk (503) hatası için döngüyle tekrar deneme mekanizması
+            for attempt in range(max_retries):
+                try:
+                    chat = client.chats.create(
+                        model="gemini-3.5-flash-lite",
+                        history=chat_history,
+                        config=types.GenerateContentConfig(
+                            system_instruction=sistem_komutu
+                        ),
+                    )
+                    response_stream = chat.send_message_stream(prompt)
+                    success = True
+                    break
+                except Exception as e:
+                    if "503" in str(e) and attempt < max_retries - 1:
+                        time.sleep(2) # 2 saniye bekleyip tekrar dene
+                        continue
+                    else:
+                        if attempt == max_retries - 1:
+                            st.error(f"Sunucular şu an çok yoğun (503 hatası). Lütfen birkaç saniye sonra tekrar dene patron! Hata detayı: {e}")
+                        else:
+                            st.error(f"Bir hata oluştu: {e}")
+                        break
 
-                # Metni parça parça ekrana yazdıran fonksiyon
-                def stream_data():
-                    full_text = ""
-                    for chunk in response_stream:
-                        if chunk.text:
-                            full_text += chunk.text
-                            yield chunk.text
+            if success and response_stream:
+                try:
+                    def stream_data():
+                        full_text = ""
+                        for chunk in response_stream:
+                            if chunk.text:
+                                full_text += chunk.text
+                                yield chunk.text
 
-                # st.write_stream kelime kelime akışı sağlar
-                assistant_response = st.write_stream(stream_data())
+                    assistant_response = st.write_stream(stream_data())
 
-                # Asistan yanıtının tamamını hafızaya kaydet
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": assistant_response}
-                )
-                
-            except Exception as e:
-                st.error(f"Bir hata oluştu: {e}")
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": assistant_response}
+                    )
+                except Exception as e:
+                    st.error(f"Yazdırma sırasında bir hata oluştu: {e}")
