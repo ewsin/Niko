@@ -49,7 +49,7 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 # Sohbet oturumunu ve mesaj geçmişini başlatma (Yeni SDK yapılandırması)
 if "chat_session" not in st.session_state:
     st.session_state.chat_session = client.chats.create(
-        model="gemini-2.5-flash",  # Veya "gemini-1.5-flash"
+        model="gemini-3.5-flash-lite",  # Veya "gemini-1.5-flash"
         config=types.GenerateContentConfig(
             system_instruction=sistem_komutu,
         ),
