@@ -1,3 +1,4 @@
+
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -73,5 +74,4 @@ if prompt := st.chat_input("Niko, bir görev ver veya soru sor..."):
     with st.chat_message("assistant"):
         full_response = st.write_stream(stream_generator(st.session_state.chat_session, prompt))
    
-    # Asistanın yanıtını hafızaya kaydetme (Eksik kalan kısım burasıydı)
-    st.session_state.messages.append({"role": "assistant", "content": full_response})
+    # Asistanın yanıtını hafızaya k
