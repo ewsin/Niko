@@ -62,7 +62,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma ve 503 yoğunluk hatalarına karşı yeniden deneme mantığı
+    # Gemini'den yanıt alma, akış oluşturma ve 503 yoğunluk hatalarına karşı koruma
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             response_stream = None
@@ -80,7 +80,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     )
                 )
 
-            # Yoğunluk (503) hatası için döngüyle tekrar deneme mekanizması
+            # 503 yoğunluk hatası için 3 kez deneme döngüsü
             for attempt in range(max_retries):
                 try:
                     chat = client.chats.create(
@@ -94,16 +94,18 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     success = True
                     break
                 except Exception as e:
+                    # Eğer hata 503 (yüksek talep/yoğunluk) içeriyorsa tekrar dene
                     if "503" in str(e) and attempt < max_retries - 1:
-                        time.sleep(2) # 2 saniye bekleyip tekrar dene
+                        time.sleep(2)  # 2 saniye bekle
                         continue
                     else:
-                        if attempt == max_retries - 1:
-                            st.error(f"Sunucular şu an çok yoğun (503 hatası). Lütfen birkaç saniye sonra tekrar dene patron! Hata detayı: {e}")
+                        if attempt == max_retries - 1 and "503" in str(e):
+                            st.error("Sunucular şu an çok yoğun (503 hatası). Lütfen bir iki saniye sonra tekrar mesaj gönder patron!")
                         else:
                             st.error(f"Bir hata oluştu: {e}")
                         break
 
+            # Başarılı olursa kelime kelime (daktilo efektiyle) ekrana yazdır
             if success and response_stream:
                 try:
                     def stream_data():
@@ -115,6 +117,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
 
                     assistant_response = st.write_stream(stream_data())
 
+                    # Asistan yanıtının tamamını hafızaya kaydet
                     st.session_state.messages.append(
                         {"role": "assistant", "content": assistant_response}
                     )
