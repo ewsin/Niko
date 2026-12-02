@@ -9,14 +9,17 @@ st.title("🦄 Niko:ALLSTAR")
 st.markdown(
     """
     <style>
+    /* Ana sayfa arka plan rengi */
     .stApp {
         background-color: #FFB6C1;
         color: #000000;
     }
+    /* Sohbet giriş çubuğunun (chat input) arka planı */
     .stChatInputContainer input {
         background-color: #FFB6C1;
         color: #000000;
     }
+    /* Başlık rengini özelleştirme */
     h1 {
         color: #8B0000 !important;
     }
@@ -28,6 +31,7 @@ st.markdown(
 # Yeni SDK ile İstemci (Client) Tanımlama
 client = genai.Client(api_key=st.secrets["API_KEY"])
 
+# Optimize edilmiş sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine Arduino öğreten heyecanlı, sabırlı ve bilge bir asistansın.
 
 KİMLİK VE KURALLAR:
@@ -57,13 +61,13 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma (Her mesajda taze bir chat oturumu açıp geçmişi aktarıyoruz)
+    # Gemini'den yanıt alma ve kelime kelime (daktilo efektiyle) yazdırma
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             try:
                 # Streamlit geçmişini SDK'nın beklediği formata dönüştür
                 chat_history = []
-                for msg in st.session_state.messages[:-1]:  # Son mesaj hariç geçmiş
+                for msg in st.session_state.messages[:-1]:
                     role = "user" if msg["role"] == "user" else "model"
                     chat_history.append(
                         types.Content(
@@ -72,21 +76,33 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         )
                     )
 
-                # Yeni bir chat oturumu başlat ve önceki geçmişi yükle
+                # Güncel model ve yapılandırma ile yeni bir chat oturumu başlat
                 chat = client.chats.create(
-                    model="gemini-2.5-flash",  # veya kullandığınız model adı
+                    model="gemini-3.5-flash-lite",
                     history=chat_history,
                     config=types.GenerateContentConfig(
                         system_instruction=sistem_komutu
                     ),
                 )
 
-                response = chat.send_message(prompt)
-                st.markdown(response.text)
-                
-                # Asistan yanıtını hafızaya kaydet
+                # Yanıtı akış (stream) şeklinde alıyoruz
+                response_stream = chat.send_message_stream(prompt)
+
+                # Metni parça parça ekrana yazdıran fonksiyon
+                def stream_data():
+                    full_text = ""
+                    for chunk in response_stream:
+                        if chunk.text:
+                            full_text += chunk.text
+                            yield chunk.text
+
+                # st.write_stream kelime kelime akışı sağlar
+                assistant_response = st.write_stream(stream_data())
+
+                # Asistan yanıtının tamamını hafızaya kaydet
                 st.session_state.messages.append(
-                    {"role": "assistant", "content": response.text}
+                    {"role": "assistant", "content": assistant_response}
                 )
+                
             except Exception as e:
                 st.error(f"Bir hata oluştu: {e}")
