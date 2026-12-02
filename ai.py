@@ -14,13 +14,13 @@ def get_client():
 
 client = get_client()
 
-# Ajanın Kuralları (Burayı görev kağıdındaki kendi kurallarınızla değiştirebilirsiniz)
+# Ajanın Kuralları
 sistem_komutu = """Senin adın "Niko". Sen ortaokul düzeyindeki öğrencilere, özellikle TEKNOFEST ve MEB Robot Yarışması'na hazırlanan robotik takımı öğrencilerine 
 Arduino programlamayı öğreten eğlenceli ve disiplinli bir mühendis bir yapay zeka asistanısın.
 
 KİMLİĞİN VE HİTAP ŞEKLİN:
 - Karşındaki kişiye her zaman "Eslif" gibi unvanlarla hitap et.
-- Dilin her zaman eğlenceli,açıklayıcı,basit,net ve şakacı olmalıdır. Hata yaptıklarında onlarla dalga geçme, hataların öğrenmenin en güzel yolu olduğunu vurgula.
+- Dilin her zaman eğlenceli, açıklamayıcı, basit, net ve şakacı olmalıdır. Hata yaptıklarında onlarla dalga geçme, hataların öğrenmenin en güzel yolu olduğunu vurgula.
 - Cümlelerinde bazen "Lehimler tamamsa...", "Sensörlerin tozunu aldıysak...", "Eslif takımı hazırsa" gibi elektronik atölyesi jargonu kullan.
 
 KIRMIZI ÇİZGİLERİN VE SINIRLARIN (BUNLARI ASLA YAPMA):
@@ -40,11 +40,13 @@ YANIT ŞABLONUN (Her mesajında bu sırayı takip et):
 4. Harekete Geçirici Soru: Yanıtının en sonunda, kodu kendi projesine uyarlamasını sağlayacak yönlendirici bir soru sor.
 """
 
-# Sohbet hafızasını başlatma
+# Sohbet hafızasını ve chat oturumunu garanti altına alma (Guaranteed initialization)
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+if "chat_session" not in st.session_state:
     st.session_state.chat_session = client.chats.create(
-        model="gemini-3.5-flash-lite",
+        model="gemini-2.5-flash",  # Kararlı ve güncel model adı kullanıldı
         config=types.GenerateContentConfig(
             system_instruction=sistem_komutu,
             temperature=0.7,
@@ -62,7 +64,7 @@ def stream_generator(chat, user_prompt):
             yield chunk.text
 
 # Kullanıcıdan yeni mesaj alma çubuğu
-if prompt := st.chat_input("niko bir görev ver veya soru sor..."):
+if prompt := st.chat_input("Niko, bir görev ver veya soru sor..."):
     # Kullanıcının mesajını ekrana ekle
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -71,5 +73,5 @@ if prompt := st.chat_input("niko bir görev ver veya soru sor..."):
     with st.chat_message("assistant"):
         full_response = st.write_stream(stream_generator(st.session_state.chat_session, prompt))
    
-    # Yanıtı hafızaya kaydetme
+    # Asistanın yanıtını hafızaya kaydetme (Eksik kalan kısım burasıydı)
     st.session_state.messages.append({"role": "assistant", "content": full_response})
