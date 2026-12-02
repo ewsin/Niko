@@ -54,7 +54,7 @@ YANIT ŞABLONUN (Her mesajında bu sırayı takip et):
 
 
 model = genai.GenerativeModel(
-    model_name="gemini-3.1-flash-lite",
+    model_name="gemini-3.5-flash-lite",
     
 
     system_instruction=sistem_komutu
