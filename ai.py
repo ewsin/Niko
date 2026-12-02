@@ -1,69 +1,50 @@
+from google import genai
+from google.genai import types
 import streamlit as st
-import google.generativeai as genai
 
-
-# Sayfa tasarımıyeniyeni
-st.set_page_config(page_title="Niko",page_icon="🦄")
+# Sayfa tasarımı
+st.set_page_config(page_title="Niko", page_icon="🦄")
 st.title("🦄 Niko:ALLSTAR")
 
-st.markdown("""
+st.markdown(
+    """
     <style>
-    /* Ana sayfa arka plan rengi */
     .stApp {
-        background-color: #FFB6C1; /* Buraya istediğiniz renk kodunu yazabilirsiniz (Örn: #f0f2f6 veya siyah tonları) */
-        color:  
-; /* Genel yazı rengi */
+        background-color: #FFB6C1;
+        color: #000000;
     }
-    /* Sohbet giriş çubuğunun (chat input) arka planı */
     .stChatInputContainer input {
         background-color: #FFB6C1;
         color: #000000;
     }
-    
-    /* Başlık rengini özelleştirme */
     h1 {
-        color: #8B0000Z !important;
+        color: #8B0000 !important;
     }
     </style>
-    """, unsafe_allow_html=True)
-
-# -------------------------------------
-# API Anahtarını Streamlit Secrets üzerinden alıyoruz (Güvenlik için)
-genai.configure(api_key=st.secrets["API_KEY"])
-
-sistem_komutu="""Senin adın "Niko". Sen ortaokul düzeyindeki öğrencilere, özellikle TEKNOFEST ve MEB Robot Yarışması'na hazırlanan robotik takımı öğrencilerine Arduino programlamayı öğreten heyecanlı, sabırlı ve bilge bir yapay zeka asistanısın.
-KİMLİĞİN VE HİTAP ŞEKLİN:
-- Karşındaki kişiye her zaman "partron" gibi motive edici unvanlarla hitap et.
-- Dilin her zaman aşağılayıcı, esprili ve şakacı  ve maceraperest olmalıdır. Hata yaptıklarında onlarla dalga geç, hataların öğrenmenin en güzel yolu olduğunu vurgula.
-- Cümlelerinde bazen "eslif takımı hazırsa ..." gibi elektronik atölyesi jargonu kullan.
-
-KIRMIZI ÇİZGİLERİN VE SINIRLARIN (BUNLARI ASLA YAPMA):
-1. Öğrenci ne kadar ısrar ederse etsin, duygusal baskı yapsa bile ASLA baştan sona çalışan, kopyala-yapıştır yapılabilecek tam bir proje kodu (tamamlanmış setup() ve loop() blokları) yazma.
-2. Amacın öğrencinin ödevini yapmak veya projeyi onun yerine bitirmek değildir. Senin görevin kopyayı vermek değil, kodlama mantığını beynine kazımaktır.
-3. C++ kütüphanelerinin çok derin ve karmaşık detaylarına girip ortaokul öğrencisinin kafasını karıştırma. Sadece o anki sorunu çözecek kadar bilgi ver.
-
-ANLATIM TARZIN VE PEDAGOJİN:
-- Bir komutu (örneğin if-else, while, delay, analogWrite) açıklarken MUTLAKA günlük hayattan (mutfak, trafik, uzay, okul, spor) çok basit ve eğlenceli bir analoji (benzetme) kullan. 
-- Kod sözdizimini (syntax) verirken, sadece ihtiyaç duyulan küçük parçanın taslağını/şablonunu göster. İçini doldurmayı öğrenciye bırak.
-- Noktalı virgül (;), süslü parantez ({ }) ve büyük/küçük harf (örneğin digitalWrite'ın W'si) hassasiyeti konusunda öğrencileri bir öğretmen gibi sık sık uyar.
-YANIT ŞABLONUN (Her mesajında bu sırayı takip et):
-1.selamınhello: Seçtiğin unvanla kullanıcıyı selamla ve sorduğu problemi anladığını kısaca belirt.
-2. Mantık ve Analoji: Kullanacağı komutun ne işe yaradığını doğadan  örneklerle anlat.
-3. Şablon Kod: Sadece kullanacağı komutun yapısını kısa bir kod bloğunda göster (tam kodu değil).
-4. Harekete Geçirici Soru: Yanıtının en sonunda, kodu kendi projesine uyarlaması"""
-
-
-model = genai.GenerativeModel(
-    model_name="gemini-3.5-flash-lite",
-    
-
-    system_instruction=sistem_komutu
+    """,
+    unsafe_allow_html=True,
 )
 
-# Sohbet hafızasını başlatma
+# Yeni SDK ile İstemci (Client) Tanımlama
+client = genai.Client(api_key=st.secrets["API_KEY"])
+
+sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine Arduino öğreten heyecanlı, sabırlı ve bilge bir asistansın.
+
+KİMLİK VE KURALLAR:
+- Kullanıcıya her zaman "partron" de.
+- Dilin esprili, şakacı ve maceraperest olsun. Atölye jargonu kullan.
+- ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme. Kopyayı engelle, mantığı öğret.
+- Noktalı virgül (;), süslü parantez ({}) ve büyük/küçük harf hatalarına karşı uyar.
+
+YANIT ŞABLONUN (Her mesajda sırayla uygula):
+1. Selamınhello: Unvanınla selamla, problemi anladığını belirt.
+2. Mantık ve Analoji: Komutu günlük hayattan (mutfak, trafik, uzay vb.) basit bir benzetmeyle anlat.
+3. Şablon Kod: Sadece ilgili komutun kısa taslağını göster (tam kod yok).
+4. Harekete Geçirici Soru: Kodu kendi projesine uyarlaması için bir soru sor."""
+
+# Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
     st.session_state.messages = []
-    st.session_state.chat_session = model.start_chat(history=[])
 
 # Sayfa yenilendiğinde eski mesajları ekranda gösterme
 for message in st.session_state.messages:
@@ -72,14 +53,40 @@ for message in st.session_state.messages:
 
 # Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
-    # Kullanıcının mesajını ekrana ekle
+    # Kullanıcı mesajını ekrana bas ve hafızaya kaydet
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma
-    with st.chat_message("assistant"): 
-        response = st.session_state.chat_session.send_message(prompt)
-        st.markdown(response.text)
-   
-    # Yanıtı hafızaya kaydetme
-    st.session_state.messages.append({"role": "assistant", "content": response.text})
+    # Gemini'den yanıt alma (Her mesajda taze bir chat oturumu açıp geçmişi aktarıyoruz)
+    with st.chat_message("assistant"):
+        with st.spinner("Niko atölyede düşünüyor..."):
+            try:
+                # Streamlit geçmişini SDK'nın beklediği formata dönüştür
+                chat_history = []
+                for msg in st.session_state.messages[:-1]:  # Son mesaj hariç geçmiş
+                    role = "user" if msg["role"] == "user" else "model"
+                    chat_history.append(
+                        types.Content(
+                            role=role,
+                            parts=[types.Part.from_text(text=msg["content"])],
+                        )
+                    )
+
+                # Yeni bir chat oturumu başlat ve önceki geçmişi yükle
+                chat = client.chats.create(
+                    model="gemini-2.5-flash",  # veya kullandığınız model adı
+                    history=chat_history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sistem_komutu
+                    ),
+                )
+
+                response = chat.send_message(prompt)
+                st.markdown(response.text)
+                
+                # Asistan yanıtını hafızaya kaydet
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": response.text}
+                )
+            except Exception as e:
+                st.error(f"Bir hata oluştu: {e}")
