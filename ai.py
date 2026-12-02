@@ -42,32 +42,51 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 3. Şablon Kod: Sadece ilgili komutun kısa taslağını göster (tam kod yok).
 4. Harekete Geçirici Soru: Kodu kendi projesine uyarlaması için bir soru sor."""
 
-# Sohbet oturumunu ve mesaj geçmişini güvenli başlatma
-if "chat_session" not in st.session_state:
-    st.session_state.chat_session = client.chats.create(
-        model="gemini-2.5-flash",  # veya kullandığınız model adı (örn: gemini-1.5-flash)
-        config=types.GenerateContentConfig(
-            system_instruction=sistem_komutu
-        )
-    )
-
+# Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+# Sayfa yenilendiğinde eski mesajları ekranda gösterme
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
+# Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
+    # Kullanıcı mesajını ekrana bas ve hafızaya kaydet
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
+    # Gemini'den yanıt alma (Her mesajda taze bir chat oturumu açıp geçmişi aktarıyoruz)
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
-            # Mesajı gönderirken oturumun aktif olduğundan emin olunur
-            response = st.session_state.chat_session.send_message(prompt)
-            st.markdown(response.text)
+            try:
+                # Streamlit geçmişini SDK'nın beklediği formata dönüştür
+                chat_history = []
+                for msg in st.session_state.messages[:-1]:  # Son mesaj hariç geçmiş
+                    role = "user" if msg["role"] == "user" else "model"
+                    chat_history.append(
+                        types.Content(
+                            role=role,
+                            parts=[types.Part.from_text(text=msg["content"])],
+                        )
+                    )
 
-    st.session_state.messages.append(
-        {"role": "assistant", "content": response.text}
-    )
+                # Yeni bir chat oturumu başlat ve önceki geçmişi yükle
+                chat = client.chats.create(
+                    model="gemini-2.5-flash",  # veya kullandığınız model adı
+                    history=chat_history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sistem_komutu
+                    ),
+                )
+
+                response = chat.send_message(prompt)
+                st.markdown(response.text)
+                
+                # Asistan yanıtını hafızaya kaydet
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": response.text}
+                )
+            except Exception as e:
+                st.error(f"Bir hata oluştu: {e}")
