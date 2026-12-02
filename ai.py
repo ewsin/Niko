@@ -74,7 +74,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
 
                 # Yeni bir chat oturumu başlat ve önceki geçmişi yükle
                 chat = client.chats.create(
-                    model="gemini-2.5-flash",  # veya kullandığınız model adı
+                    model="gemini-3.5-flash-lite",  # veya kullandığınız model adı
                     history=chat_history,
                     config=types.GenerateContentConfig(
                         system_instruction=sistem_komutu
