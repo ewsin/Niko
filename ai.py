@@ -2,6 +2,7 @@ from google import genai
 from google.genai import types
 import streamlit as st
 import time
+import groq
 
 # Sayfa tasarımı
 st.set_page_config(page_title="Niko", page_icon="🦄")
