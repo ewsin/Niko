@@ -15,24 +15,25 @@ st.markdown(
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Sohbet giriş çubuğunun (chat input) arka planı */
+    /* Sohbet giriş çubuğunun arka planı */
     .stChatInputContainer input {
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Başlık rengini özelleştirme */
+    /* Başlık rengi */
     h1 {
         color: #8B0000 !important;
     }
     /* Model bilgi etiketi */
     .model-badge {
         font-size: 0.8rem;
-        color: #555555;
-        background-color: rgba(255, 255, 255, 0.5);
-        padding: 2px 8px;
-        border-radius: 4px;
+        color: #333333;
+        background-color: rgba(255, 255, 255, 0.7);
+        padding: 3px 10px;
+        border-radius: 6px;
         display: inline-block;
-        margin-top: 5px;
+        margin-top: 6px;
+        font-weight: bold;
     }
     </style>
     """,
@@ -57,16 +58,16 @@ YANIT ŞABLONUN (Her mesajda sırayla uygula):
 3. Şablon Kod: Sadece ilgili komutun kısa taslağını göster (tam kod yok).
 4. Harekete Geçirici Soru: Kodu kendi projesine uyarlaması için bir soru sor."""
 
-# Mesaj geçmişini başlatma (Artık model bilgisini de saklıyoruz)
+# Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Sayfa yenilendiğinde eski mesajları ve model bilgilerini ekranda gösterme
+# Sayfa yenilendiğinde eski mesajları ve model rozetlerini ekranda göster
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         if "model_used" in message and message["role"] == "assistant":
-            st.markdown(f"<div class='model-badge'>🤖 Yanıt Veren Model: {message['model_used']}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='model-badge'>🧠 Model: {message['model_used']}</div>", unsafe_allow_html=True)
 
 # Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
@@ -74,68 +75,67 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma ve model takibi
+    # Gemini'den yanıt alma
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             response_stream = None
             success = False
             used_model = ""
             
-            # Öncelikli model sırası (Yoğunlukta yedek modele geçer)
+            # Kullanılacak model önceliği
             models_to_try = ["gemini-3.5-flash-lite", "gemini-1.5-flash"]
             
-            # Streamlit geçmişini SDK'nın beklediği formata dönüştür
-            chat_history = []
-            for msg in st.session_state.messages[:-1]:
+            # Tüm geçmişi içeriğe uygun formata dönüştür
+            contents = []
+            for msg in st.session_state.messages:
                 role = "user" if msg["role"] == "user" else "model"
-                chat_history.append(
+                contents.append(
                     types.Content(
                         role=role,
                         parts=[types.Part.from_text(text=msg["content"])],
                     )
                 )
 
-            # Model deneme döngüsü
+            # Model deneme ve bağlantı döngüsü
             for model_name in models_to_try:
                 if success:
                     break
-                for attempt in range(3):
+                for attempt in range(2):
                     try:
-                        chat = client.chats.create(
+                        # Doğrudan generate_content_stream kullanarak her seferinde taze akış alıyoruz (Hep aynı cevabı verme sorununu çözer)
+                        response_stream = client.models.generate_content_stream(
                             model=model_name,
-                            history=chat_history,
+                            contents=contents,
                             config=types.GenerateContentConfig(
-                                system_instruction=sistem_komutu
+                                system_instruction=sistem_komutu,
+                                temperature=0.7,  # Yaratıcılığı ve çeşitliliği artırır
                             ),
                         )
-                        response_stream = chat.send_message_stream(prompt)
                         success = True
-                        used_model = model_name  # Hangi modelin yanıt verdiğini yakalıyoruz
+                        used_model = model_name
                         break
                     except Exception as e:
                         error_str = str(e)
                         if "503" in error_str or "429" in error_str:
-                            time.sleep(1.5 * (attempt + 1))
+                            time.sleep(1)
                             continue
                         else:
                             break
 
-            # Başarılı olursa kelime kelime daktilo efektiyle yazdır
+            # Başarılı olursa kelime kelime ekrana yazdır ve modeli göster
             if success and response_stream:
                 try:
                     def stream_data():
-                        full_text = ""
                         for chunk in response_stream:
                             if chunk.text:
-                                full_text += chunk.text
                                 yield chunk.text
 
                     assistant_response = st.write_stream(stream_data())
                     
-                    # Hangi modelden geldiğini gösteren rozeti ekrana bas
-                    st.markdown(f"<div class='model-badge'>🤖 Yanıt Veren Model: {used_model}</div>", unsafe_allow_html=True)
+                    # Hangi modelin yanıt verdiğini gösteren etiket
+                    st.markdown(f"<div class='model-badge'>🧠 Model: {used_model}</div>", unsafe_allow_html=True)
 
-                    # Asistan yanıtını ve kullanılan modeli hafızaya kaydet
+                    # Hafızaya yanıtı ve modeli kaydet
                     st.session_state.messages.append(
                         {
                             "role": "assistant", 
@@ -144,15 +144,15 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         }
                     )
                 except Exception as e:
-                    fallback_msg = "Patron atölyede elektrikler anlık gidip geldi ama hallettim! Ne diyorduk?"
+                    fallback_msg = "Patron atölyede anlık bir sinyal kopması oldu ama buradayım! Ne yapmak istiyoruz?"
                     st.markdown(fallback_msg)
-                    st.markdown(f"<div class='model-badge'>🤖 Yanıt Veren Model: Yedek Sistem</div>", unsafe_allow_html=True)
+                    st.markdown(f"<div class='model-badge'>🧠 Model: Yedek Akış</div>", unsafe_allow_html=True)
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": fallback_msg, "model_used": "Yedek Sistem"}
+                        {"role": "assistant", "content": fallback_msg, "model_used": "Yedek Akış"}
                     )
             else:
-                safe_msg = "Patron atölye şu an çok yoğun. Lütfen 5 saniye sonra tekrar dene, buradayım!"
+                safe_msg = "Patron atölye şu an biraz kalabalık. Lütfen birkaç saniye bekleyip tekrar yaz patron!"
                 st.warning(safe_msg)
                 st.session_state.messages.append(
-                    {"role": "assistant", "content": safe_msg, "model_used": "Bilinmiyor"}
+                    {"role": "assistant", "content": safe_msg, "model_used": "Beklemede"}
                 )
