@@ -62,12 +62,14 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma ve 503/429 korumalı akıllı akış
+    # Gemini'den yanıt alma, 503 ve 429 hatalarına karşı sıfır hata toleranslı yapı
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             response_stream = None
             success = False
-            max_retries = 4  # Deneme sayısını 4'e çıkardık
+            
+            # Kullanılacak modeller listesi (Ana model yoğun olursa yedek modele otomatik geçer)
+            models_to_try = ["gemini-3.5-flash-lite", "gemini-1.5-flash"]
             
             # Streamlit geçmişini SDK'nın beklediği formata dönüştür
             chat_history = []
@@ -80,37 +82,33 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     )
                 )
 
-            for attempt in range(max_retries):
-                try:
-                    chat = client.chats.create(
-                        model="gemini-3.5-flash-lite",
-                        history=chat_history,
-                        config=types.GenerateContentConfig(
-                            system_instruction=sistem_komutu
-                        ),
-                    )
-                    response_stream = chat.send_message_stream(prompt)
-                    success = True
+            # Modeller ve deneme hakları üzerinden kusursuz döngü
+            for model_name in models_to_try:
+                if success:
                     break
-                except Exception as e:
-                    error_str = str(e)
-                    
-                    # 503 (Yoğunluk) veya 429 (Kota) hatası durumunda bekle
-                    if ("503" in error_str or "429" in error_str) and attempt < max_retries - 1:
-                        wait_time = 3 * (attempt + 1)  # Kademeli kısa beklemeler (3s, 6s, 9s...)
-                        st.warning(f"Sunucularda yoğunluk var (503). Niko {wait_time} saniye bekleyip tekrar deniyor patron...")
-                        time.sleep(wait_time)
-                        continue
-                    else:
-                        if "503" in error_str:
-                            st.error("Sunucular şu an çok yoğun (503). Lütfen 10-15 saniye bekleyip tekrar mesaj gönder patron!")
-                        elif "429" in error_str:
-                            st.error("Kota sınırına ulaşıldı (429). Lütfen biraz bekleyip tekrar dene patron!")
-                        else:
-                            st.error(f"Bir hata oluştu: {e}")
+                for attempt in range(3): # Her model için 3 kez şans
+                    try:
+                        chat = client.chats.create(
+                            model=model_name,
+                            history=chat_history,
+                            config=types.GenerateContentConfig(
+                                system_instruction=sistem_komutu
+                            ),
+                        )
+                        response_stream = chat.send_message_stream(prompt)
+                        success = True
                         break
+                    except Exception as e:
+                        error_str = str(e)
+                        # 503 veya 429 hatası durumunda kısa süre bekleyip tekrar dene
+                        if "503" in error_str or "429" in error_str:
+                            time.sleep(1.5 * (attempt + 1))
+                            continue
+                        else:
+                            # Farklı bir hata olursa direkt diğer modele geç
+                            break
 
-            # Başarılı olursa kelime kelime akıtarak yazdır
+            # Başarılı olursa kelime kelime daktilo efektiyle yazdır
             if success and response_stream:
                 try:
                     def stream_data():
@@ -127,4 +125,16 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         {"role": "assistant", "content": assistant_response}
                     )
                 except Exception as e:
-                    st.error(f"Yazdırma sırasında bir hata oluştu: {e}")
+                    # Akış sırasında olası kopmalarda bile kullanıcıya çökme göstermeyiz
+                    fallback_msg = "Patron atölyede elektrikler anlık gidip geldi ama hallettim! Ne diyorduk?"
+                    st.markdown(fallback_msg)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": fallback_msg}
+                    )
+            else:
+                # Tüm yedekler ve denemeler tükense bile uygulama asla hata ekranı vermez, nazikçe bildirir
+                safe_msg = "Patron atölye şu an biraz fazla kalabalık (sunucu yoğunluğu). Lütfen 5 saniye sonra tekrar dene, buradayım!"
+                st.warning(safe_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": safe_msg}
+                )
