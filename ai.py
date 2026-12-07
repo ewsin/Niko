@@ -1,5 +1,7 @@
-from openai import OpenAI
+from google import genai
+from google.genai import types
 import streamlit as st
+import time
 
 # Sayfa tasarımı
 st.set_page_config(page_title="Niko", page_icon="🦄")
@@ -38,21 +40,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Groq / OpenAI tarzı istemci (Client) tanımlama
-# Google'ın OpenAI uyumlu uç noktası (base_url) ve API anahtarı kullanılıyor
-client = OpenAI(
-    api_key=st.secrets["API_KEY"],
-    base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-)
-
-# Kullanacağımız model (Google'ın hızlı ve güncel modeli)
-SELECTED_MODEL = "gemini-2.5-flash" 
+# Yeni Google GenAI SDK İstemcisi
+client = genai.Client(api_key=st.secrets["API_KEY"])
 
 # Optimize edilmiş sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine Arduino öğreten heyecanlı, sabırlı ve bilge bir asistansın.
 
 KİMLİK VE KURALLAR:
-- Kullanıcıya her zaman "partron" de.
+- Kullanıcıya her zaman "patron" de.
 - Dilin esprili, şakacı ve maceraperest olsun. Atölye jargonu kullan.
 - ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme. Kopyayı engelle, mantığı öğret.
 - Noktalı virgül (;), süslü parantez ({}) ve büyük/küçük harf hatalarına karşı uyar."""
@@ -66,9 +61,92 @@ for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         if "model_used" in message and message["role"] == "assistant":
-            st.markdown(f"<div class='model-badge'>⚡ API Model: {message['model_used']}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='model-badge'>🧠 Model: {message['model_used']}</div>", unsafe_allow_html=True)
 
 # Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     # Kullanıcı mesajını ekrana bas ve hafızaya kaydet
-    st.chat_message("user").
+    st.chat_message("user").markdown(prompt)
+    st.session_state.messages.append({"role": "user", "content": prompt})
+
+    # Gemini'den yanıt alma
+    with st.chat_message("assistant"):
+        with st.spinner("Niko atölyede düşünüyor..."):
+            response_stream = None
+            success = False
+            used_model = ""
+            
+            # Öncelikli Google modelleri listesi
+            models_to_try = ["gemini-2.5-flash", "gemini-1.5-flash"]
+            
+            # Tüm geçmişi güncel SDK formatına dönüştür
+            contents = []
+            for msg in st.session_state.messages:
+                role = "user" if msg["role"] == "user" else "model"
+                contents.append(
+                    types.Content(
+                        role=role,
+                        parts=[types.Part.from_text(text=msg["content"])],
+                    )
+                )
+
+            # Model deneme döngüsü
+            for model_name in models_to_try:
+                if success:
+                    break
+                for attempt in range(2):
+                    try:
+                        # generate_content_stream ile her seferinde taze akış alıyoruz
+                        response_stream = client.models.generate_content_stream(
+                            model=model_name,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                system_instruction=sistem_komutu,
+                                temperature=0.7,
+                            ),
+                        )
+                        success = True
+                        used_model = model_name
+                        break
+                    except Exception as e:
+                        error_str = str(e)
+                        if "503" in error_str or "429" in error_str:
+                            time.sleep(1)
+                            continue
+                        else:
+                            break
+
+            # Başarılı olursa kelime kelime ekrana yazdır ve modeli göster
+            if success and response_stream:
+                try:
+                    def stream_data():
+                        for chunk in response_stream:
+                            if chunk.text:
+                                yield chunk.text
+
+                    assistant_response = st.write_stream(stream_data())
+                    
+                    # Hangi modelin yanıt verdiğini gösteren etiket
+                    st.markdown(f"<div class='model-badge'>🧠 Model: {used_model}</div>", unsafe_allow_html=True)
+
+                    # Hafızaya yanıtı ve modeli kaydet
+                    st.session_state.messages.append(
+                        {
+                            "role": "assistant", 
+                            "content": assistant_response,
+                            "model_used": used_model
+                        }
+                    )
+                except Exception as e:
+                    fallback_msg = "Patron atölyede anlık bir sinyal kopması oldu ama buradayım! Ne yapmak istiyoruz?"
+                    st.markdown(fallback_msg)
+                    st.markdown(f"<div class='model-badge'>🧠 Model: Yedek Akış</div>", unsafe_allow_html=True)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": fallback_msg, "model_used": "Yedek Akış"}
+                    )
+            else:
+                safe_msg = "Patron atölye şu an biraz kalabalık. Lütfen birkaç saniye bekleyip tekrar yaz patron!"
+                st.warning(safe_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": safe_msg, "model_used": "Beklemede"}
+                )
