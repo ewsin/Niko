@@ -62,12 +62,12 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma ve otomatik kota/yoğunluk koruması
+    # Gemini'den yanıt alma ve 503/429 korumalı akıllı akış
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             response_stream = None
             success = False
-            max_retries = 3
+            max_retries = 4  # Deneme sayısını 4'e çıkardık
             
             # Streamlit geçmişini SDK'nın beklediği formata dönüştür
             chat_history = []
@@ -95,18 +95,17 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                 except Exception as e:
                     error_str = str(e)
                     
-                    # Eğer kota aşımı (429) veya yoğunluk (503) hatası alınırsa
-                    if ("429" in error_str or "503" in error_str) and attempt < max_retries - 1:
-                        # 429 hatasında genelde 30-45 saniye ister, güvenli olması için kademeli bekleyelim
-                        wait_time = 20 * (attempt + 1)
-                        st.warning(f"Atölyede yoğunluk var veya kota sınırına ulaşıldı. Niko {wait_time} saniye mola veriyor, hemen dönecek patron...")
+                    # 503 (Yoğunluk) veya 429 (Kota) hatası durumunda bekle
+                    if ("503" in error_str or "429" in error_str) and attempt < max_retries - 1:
+                        wait_time = 3 * (attempt + 1)  # Kademeli kısa beklemeler (3s, 6s, 9s...)
+                        st.warning(f"Sunucularda yoğunluk var (503). Niko {wait_time} saniye bekleyip tekrar deniyor patron...")
                         time.sleep(wait_time)
                         continue
                     else:
-                        if "429" in error_str:
-                            st.error("Ücretsiz kullanım kotası doldu (429). Lütfen yaklaşık 45 saniye dinlenip tekrar mesaj gönder patron!")
-                        elif "503" in error_str:
-                            st.error("Sunucular şu an çok yoğun (503). Lütfen birkaç saniye sonra tekrar dene patron!")
+                        if "503" in error_str:
+                            st.error("Sunucular şu an çok yoğun (503). Lütfen 10-15 saniye bekleyip tekrar mesaj gönder patron!")
+                        elif "429" in error_str:
+                            st.error("Kota sınırına ulaşıldı (429). Lütfen biraz bekleyip tekrar dene patron!")
                         else:
                             st.error(f"Bir hata oluştu: {e}")
                         break
