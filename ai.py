@@ -43,35 +43,35 @@ st.markdown(
 
 @st.cache_resource
 def get_clients():
-    gem = genai.Client(api_key=st.secrets["API_KEY"], http_options={"timeout": 5.0})
-    grq = Groq(api_key=st.secrets["GROQ_API_KEY"], timeout=5.0)
+    gem = genai.Client(api_key=st.secrets["API_KEY"], http_options={"timeout": 4.0})
+    grq = Groq(api_key=st.secrets["GROQ_API_KEY"], timeout=4.0)
     return gem, grq
-
-
-@st.cache_data(ttl=3600)
-def fetch_active_groq_models() -> list[str]:
-    """Groq hesabındaki aktif metin modellerini 1 saatliğine önbelleğe alır (hız kaybı yapmaz)."""
-    try:
-        _, grq = get_clients()
-        resp = grq.models.list()
-        # Ses (whisper) veya güvenlik (guard) modellerini eleyip sohbet modellerini al
-        valid = []
-        for m in getattr(resp, "data", []):
-            mid = getattr(m, "id", "")
-            lower_id = mid.lower()
-            if mid and not any(skip in lower_id for skip in ["whisper", "guard", "tts", "embed"]):
-                valid.append(mid)
-        # Hızlı (instant / 8b / scout / flash) modelleri öne al
-        valid.sort(key=lambda x: (0 if any(k in x.lower() for k in ["instant", "8b", "scout", "mini", "lite"]) else 1))
-        return valid
-    except Exception:
-        return []
 
 
 gemini_client, groq_client = get_clients()
 
 # Model Tanımları
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
+PREFERRED_GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
+
+
+def build_groq_model_list(client: Groq) -> list[str]:
+    models_to_try = list(PREFERRED_GROQ_MODELS)
+    try:
+        resp = client.models.list()
+        data = getattr(resp, "data", None)
+        if data:
+            for item in data:
+                mid = getattr(item, "id", "")
+                if isinstance(mid, str) and mid:
+                    low = mid.lower()
+                    if not any(bad in low for bad in ["whisper", "guard", "tts", "embed", "safeguard"]):
+                        if mid not in models_to_try:
+                            models_to_try.append(mid)
+    except Exception:
+        pass
+    return models_to_try
+
 
 # Hızlı ve atik sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
@@ -141,26 +141,29 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         ),
                     )
 
-                    def gem_stream():
-                        for chunk in response_stream:
-                            if chunk.text:
-                                yield chunk.text
+                    collected_chunks = []
+                    for chunk in response_stream:
+                        if chunk.text:
+                            collected_chunks.append(chunk.text)
 
-                    assistant_response = st.write_stream(gem_stream())
-                    if assistant_response and assistant_response.strip():
+                    if collected_chunks:
+                        full_gem_text = "".join(collected_chunks)
+                        assistant_response = st.write_stream(iter(collected_chunks))
+                        if not assistant_response:
+                            assistant_response = full_gem_text
                         used_engine = f"Google Gemini ({gem_model})"
                         gemini_success = True
 
                 except Exception:
                     continue
 
-            # 2. ADIM: Gemini kotası doluysa önbellekteki aktif Groq modellerine geç
+            # 2. ADIM: Gemini kotası/yoğunluğu varsa beklemeden Groq'a geç
             if not gemini_success:
                 groq_success = False
                 last_groq_err = ""
-                active_groq_list = fetch_active_groq_models()
+                candidate_models = build_groq_model_list(groq_client)
 
-                for g_model in active_groq_list:
+                for g_model in candidate_models:
                     try:
                         groq_messages = [{"role": "system", "content": sistem_komutu}]
                         for idx, msg in enumerate(recent_messages):
@@ -180,14 +183,17 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             max_tokens=280,
                         )
 
-                        def groq_stream():
-                            for chunk in groq_stream:
-                                delta = chunk.choices[0].delta.content
-                                if delta:
-                                    yield delta
+                        groq_chunks = []
+                        for chunk in groq_stream:
+                            delta = chunk.choices[0].delta.content
+                            if delta:
+                                groq_chunks.append(delta)
 
-                        assistant_response = st.write_stream(groq_stream())
-                        if assistant_response and assistant_response.strip():
+                        if groq_chunks:
+                            full_groq_text = "".join(groq_chunks)
+                            assistant_response = st.write_stream(iter(groq_chunks))
+                            if not assistant_response:
+                                assistant_response = full_groq_text
                             used_engine = f"Groq ({g_model}) [Yedek Devrede]"
                             groq_success = True
                             break
