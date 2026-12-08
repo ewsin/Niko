@@ -10,21 +10,17 @@ st.title("🦄 Niko:ALLSTAR")
 st.markdown(
     """
     <style>
-    /* Ana sayfa arka plan rengi */
     .stApp {
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Sohbet giriş çubuğunun arka planı */
     .stChatInputContainer input {
         background-color: #FFB6C1;
         color: #000000;
     }
-    /* Başlık rengi */
     h1 {
         color: #8B0000 !important;
     }
-    /* Model bilgi etiketi */
     .model-badge {
         font-size: 0.8rem;
         color: #222222;
@@ -40,41 +36,33 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# İstemcileri (Client) Tanımlama (Hızlı zaman aşımı ile gecikme önlendi)
+# İstemciler
 gemini_client = genai.Client(
     api_key=st.secrets["API_KEY"],
-    http_options={"timeout": 5.0},
+    http_options={"timeout": 8.0},
 )
 groq_client = Groq(
     api_key=st.secrets["GROQ_API_KEY"],
-    timeout=5.0,
+    timeout=8.0,
 )
 
-# Model Tanımları (Kaldırılan gemma2-9b-it çıkarıldı)
+# Model Tanımları
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 GROQ_MODELS = [
     "llama-3.1-8b-instant",
     "llama-3.3-70b-versatile",
 ]
 
-# Hız odaklı sistem komutu
-sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino ve robotik öğreten enerjik, esprili ve bilge bir atölye asistanısın.
+# Hız odaklı kısa sistem komutu
+sistem_komutu = """Sen Niko'sun. TEKNOFEST ve MEB Robot Yarışması öğrencilerine Arduino öğreten hızlı ve esprili bir asistansın.
+- Kullanıcıya "patron" de.
+- Kısa, net ve hızlı yaz.
+- Tam çalışan proje kodu verme; mantığı öğret, kısa komut taslağı göster ve ; {} büyük/küçük harf hatasına dikkat çek.
+- "sistem" veya model sorulursa hangi sağlayıcı ve modelin yanıt verdiğini net söyle."""
 
-KİMLİK VE KURALLAR:
-- Kullanıcıya hitap ederken "patron" de.
-- Kısa, öz ve hızlı cevap ver; gereksiz uzatma yapma.
-- ASLA önceki cevapları tekrarlama; her soruya o anki mesaja özel, farklı ve akıcı bir yanıt üret.
-- ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme; mantığı öğret, kısa komut taslakları göster.
-- Noktalı virgül (;), süslü parantez ({}) ve büyük/küçük harf hatalarına dikkat çek.
-
-SİSTEM VE MODEL BİLGİSİ KURALI:
-- Kullanıcı "sistem", "hangi sistem", "hangi model" veya "nereden alıyorsun" diye sorarsa; o an hangi sağlayıcıdan (Google Gemini veya Groq) ve hangi modelden yanıt verdiğini açıkça söyle."""
-
-# Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Eski mesajları ve kullanılan model etiketlerini ekranda göster
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
@@ -84,30 +72,26 @@ for message in st.session_state.messages:
                 unsafe_allow_html=True,
             )
 
-# Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
     lower_prompt = prompt.lower()
     is_system_query = any(k in lower_prompt for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
-
-    # Hız için tüm geçmiş yerine son 4 mesajı gönder
     recent_messages = st.session_state.messages[-4:]
 
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             assistant_response = ""
             used_engine = ""
-            gemini_success = False
+            responded = False
 
-            # 1. ADIM: Önce Google Gemini (3.5-flash-lite) dene
+            # 1. ADIM: Gemini 3.5 Flash-Lite
             try:
                 effective_prompt = prompt
                 if is_system_query:
                     effective_prompt = (
-                        f"{prompt}\n\n[Sistem Notu: Bu yanıtı şu an Google Gemini API üzerinden "
-                        f"({GEMINI_MODEL}) verdiğini açıkça belirt.]"
+                        f"{prompt}\n\n[Sistem Notu: Yanıtı Google Gemini ({GEMINI_MODEL}) üzerinden verdiğini açıkça yaz.]"
                     )
 
                 contents = []
@@ -127,7 +111,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     config=types.GenerateContentConfig(
                         system_instruction=sistem_komutu,
                         temperature=0.75,
-                        max_output_tokens=400,
+                        max_output_tokens=300,
                     ),
                 )
 
@@ -137,16 +121,15 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             yield chunk.text
 
                 assistant_response = st.write_stream(gemini_stream())
-                used_engine = f"Google Gemini ({GEMINI_MODEL})"
-                gemini_success = True
+                if assistant_response.strip():
+                    used_engine = f"Google Gemini ({GEMINI_MODEL})"
+                    responded = True
 
             except Exception:
-                gemini_success = False
+                responded = False
 
-            # 2. ADIM: Gemini kotası/hatası veya gecikmesi varsa Groq modellerini sırayla dene
-            if not gemini_success:
-                groq_success = False
-
+            # 2. ADIM: Groq Yedek Modelleri
+            if not responded:
                 for g_model in GROQ_MODELS:
                     try:
                         groq_messages = [{"role": "system", "content": sistem_komutu}]
@@ -154,8 +137,8 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             content_text = msg["content"]
                             if idx == len(recent_messages) - 1 and is_system_query:
                                 content_text = (
-                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için bu yanıtı şu an "
-                                    f"Groq API üzerinden ({g_model}) verdiğini açıkça belirt.]"
+                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası/yoğunluğu nedeniyle yanıtı "
+                                    f"Groq ({g_model}) üzerinden verdiğini açıkça yaz.]"
                                 )
                             groq_messages.append({"role": msg["role"], "content": content_text})
 
@@ -164,7 +147,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             messages=groq_messages,
                             stream=True,
                             temperature=0.75,
-                            max_tokens=400,
+                            max_tokens=300,
                         )
 
                         def stream_groq():
@@ -174,25 +157,24 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                                     yield delta
 
                         assistant_response = st.write_stream(stream_groq())
-                        used_engine = f"Groq ({g_model}) [Yedek Devrede]"
-                        groq_success = True
-                        break
+                        if assistant_response.strip():
+                            used_engine = f"Groq ({g_model}) [Yedek Devrede]"
+                            responded = True
+                            break
 
                     except Exception:
                         continue
 
-                if not groq_success:
-                    assistant_response = "Patron hatlarda anlık bir yoğunluk var, 3-5 saniye bekleyip tekrar yaz!"
-                    st.warning(assistant_response)
-                    used_engine = "Bağlantı Bekleniyor"
+            if not responded:
+                assistant_response = "Patron hatlarda anlık bir yoğunluk var, 3-5 saniye bekleyip tekrar yaz!"
+                st.warning(assistant_response)
+                used_engine = "Bağlantı Bekleniyor"
 
-            # "sistem" sorulduysa kullanılan motoru metinde de garanti altına al
-            if is_system_query and used_engine not in assistant_response and "Bağlantı" not in used_engine:
+            if is_system_query and responded and used_engine not in assistant_response:
                 extra_note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{used_engine}`** üzerinden üretildi."
                 st.markdown(extra_note)
                 assistant_response += extra_note
 
-            # Alt rozet ve geçmiş kaydı
             st.markdown(
                 f"<div class='model-badge'>⚡ Aktif Motor: {used_engine}</div>",
                 unsafe_allow_html=True,
