@@ -43,22 +43,22 @@ st.markdown(
 # Yeni Google GenAI SDK İstemcisi
 client = genai.Client(api_key=st.secrets["API_KEY"])
 
-# Aktif model ve sağlayıcı bilgisi
-PROVIDER_NAME = "Google Gemini API (google-genai)"
-ACTIVE_MODEL = "gemini-2.5-flash"
-BACKUP_MODEL = "gemini-2.5-flash-lite"
+# Net Flash-Lite model tanımları
+PROVIDER_NAME = "Google Gemini API"
+PRIMARY_FLASH_LITE = "gemini-3.5-flash-lite"
+FALLBACK_FLASH_LITE = "gemini-2.5-flash-lite"
 
-# Sistem komutu (Her seferinde farklı yanıt + "sistem" sorusuna net cevap)
+# Sistem komutu
 sistem_komutu = f"""Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino ve robotik öğreten enerjik, esprili ve bilge bir atölye asistanısın.
 
 KİMLİK VE KURALLAR:
-- Kullanıcıya hitap ederken samimi ve atölye diline uygun ol ("patron").
-- ASLA önceki mesajlardaki kalıpları veya cevapları birebir tekrarlama; her soruya o anki mesaja özel, taze ve farklı bir yanıt üret.
+- Kullanıcıya hitap ederken "patron" de.
+- ASLA önceki cevapları tekrarlama; her soruya o anki mesaja özel, farklı ve akıcı bir yanıt üret.
 - ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme; mantığı öğret, kısa komut taslakları göster.
 - Noktalı virgül (;), süslü parantez ({{}}) ve büyük/küçük harf hatalarına dikkat çek.
 
-SİSTEM VE MODEL BİLGİSİ KURALI:
-- Kullanıcı "sistem", "hangi sistem", "hangi yapay zeka", "nereden alıyorsun", "groq mu gemini mi" gibi ifadeler kullanırsa; yanıtı şu an {PROVIDER_NAME} üzerinden ({ACTIVE_MODEL} / {BACKUP_MODEL} modelleriyle) aldığını açıkça ve net bir şekilde söyle. Eğer Groq bağlantısı sorulursa bu arayüzün şu an Gemini API üzerinden çalıştığını, istenirse Groq API anahtarı/istemcisiyle de bağlanabileceğini net belirt."""
+SİSTEM VE FLASH-LITE SÜRÜM KURALI:
+- Kullanıcı "sistem", "hangi sistem", "hangi model", "kaç flash lite" veya "nereden alıyorsun" diye sorarsa; yanıtı {PROVIDER_NAME} üzerinden hangi Flash-Lite sürümünü (örneğin {PRIMARY_FLASH_LITE} veya yedek olarak {FALLBACK_FLASH_LITE}) kullandığını açıkça ve net bir şekilde söyle."""
 
 # Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
@@ -70,7 +70,7 @@ for message in st.session_state.messages:
         st.markdown(message["content"])
         if message["role"] == "assistant" and "model_used" in message:
             st.markdown(
-                f"<div class='model-badge'>🧠 Sistem / Model: {message['model_used']}</div>",
+                f"<div class='model-badge'>⚡ Flash-Lite Sürümü: {message['model_used']}</div>",
                 unsafe_allow_html=True,
             )
 
@@ -80,12 +80,13 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # "sistem" kelimesi geçtiğinde modele ek bağlam notu ver
+    # Sistem veya Flash-Lite sürümü sorulursa ek bağlam notu ekle
     effective_prompt = prompt
-    if "sistem" in prompt.lower() or "model" in prompt.lower() or "groq" in prompt.lower() or "gemini" in prompt.lower():
+    lower_prompt = prompt.lower()
+    if any(k in lower_prompt for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"]):
         effective_prompt = (
-            f"{prompt}\n\n[Sistem Notu: Kullanıcı sistem veya yapay zeka kaynağını soruyor. "
-            f"Yanıtı şu an {PROVIDER_NAME} üzerinden ({ACTIVE_MODEL}) aldığını açıkça belirt.]"
+            f"{prompt}\n\n[Sistem Notu: Yanıtın {PROVIDER_NAME} üzerinden Flash-Lite modeliyle "
+            f"({PRIMARY_FLASH_LITE} / {FALLBACK_FLASH_LITE}) üretildiğini açıkça belirt.]"
         )
 
     with st.chat_message("assistant"):
@@ -93,9 +94,9 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
             response_stream = None
             success = False
             used_model = ""
-            models_to_try = [ACTIVE_MODEL, BACKUP_MODEL]
+            models_to_try = [PRIMARY_FLASH_LITE, FALLBACK_FLASH_LITE]
 
-            # Geçmiş mesajları SDK formatına dönüştür (son mesaj güncel prompt ile güncellenir)
+            # Geçmiş mesajları SDK formatına dönüştür
             contents = []
             for idx, msg in enumerate(st.session_state.messages):
                 role = "user" if msg["role"] == "user" else "model"
@@ -107,6 +108,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     )
                 )
 
+            # Flash-Lite modellerini sırayla dene
             for model_name in models_to_try:
                 if success:
                     break
@@ -121,7 +123,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             ),
                         )
                         success = True
-                        used_model = f"Gemini ({model_name})"
+                        used_model = model_name
                         break
                     except Exception as e:
                         error_str = str(e)
@@ -140,14 +142,14 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
 
                     assistant_response = st.write_stream(stream_data())
 
-                    # Eğer kullanıcı "sistem" dediyse model/kaynak bilgisini metin içinde de garantiye al
-                    if "sistem" in prompt.lower() and "gemini" not in assistant_response.lower() and "groq" not in assistant_response.lower():
-                        extra_info = f"\n\n*Sistem Bilgisi:* Bu yanıt **{PROVIDER_NAME}** altyapısındaki **`{used_model}`** üzerinden alındı."
-                        st.markdown(extra_info)
-                        assistant_response += extra_info
+                    # "sistem" dendiğinde Flash-Lite sürümünü metinde de net ver
+                    if "sistem" in lower_prompt and used_model.lower() not in assistant_response.lower():
+                        sistem_notu = f"\n\n*Sistem Bilgisi:* Bu yanıt **{PROVIDER_NAME}** üzerinden **`{used_model}`** modeli ile alındı."
+                        st.markdown(sistem_notu)
+                        assistant_response += sistem_notu
 
                     st.markdown(
-                        f"<div class='model-badge'>🧠 Sistem / Model: {used_model}</div>",
+                        f"<div class='model-badge'>⚡ Flash-Lite Sürümü: {used_model}</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -158,22 +160,22 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             "model_used": used_model,
                         }
                     )
-                except Exception as e:
-                    fallback_msg = f"Patron anlık bağlantı kesintisi oldu. Şu an {PROVIDER_NAME} üzerinden tekrar deneyebilirsin."
+                except Exception:
+                    fallback_msg = f"Patron anlık sinyal kesintisi oldu. Şu an {PROVIDER_NAME} ({PRIMARY_FLASH_LITE}) ile tekrar deneyebilirsin."
                     st.markdown(fallback_msg)
                     st.markdown(
-                        f"<div class='model-badge'>🧠 Sistem / Model: {PROVIDER_NAME}</div>",
+                        f"<div class='model-badge'>⚡ Flash-Lite Sürümü: {PRIMARY_FLASH_LITE}</div>",
                         unsafe_allow_html=True,
                     )
                     st.session_state.messages.append(
                         {
                             "role": "assistant",
                             "content": fallback_msg,
-                            "model_used": PROVIDER_NAME,
+                            "model_used": PRIMARY_FLASH_LITE,
                         }
                     )
             else:
-                safe_msg = f"Patron şu an {PROVIDER_NAME} tarafında yoğunluk var. Birkaç saniye bekleyip tekrar yaz."
+                safe_msg = f"Patron şu an {PROVIDER_NAME} ({PRIMARY_FLASH_LITE}) tarafında yoğunluk var. Birkaç saniye bekleyip tekrar yaz."
                 st.warning(safe_msg)
                 st.session_state.messages.append(
                     {
