@@ -50,12 +50,11 @@ groq_client = Groq(
     timeout=5.0,
 )
 
-# Model Tanımları
+# Model Tanımları (Kaldırılan gemma2-9b-it çıkarıldı)
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 GROQ_MODELS = [
     "llama-3.1-8b-instant",
     "llama-3.3-70b-versatile",
-    "gemma2-9b-it",
 ]
 
 # Hız odaklı sistem komutu
@@ -147,7 +146,6 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
             # 2. ADIM: Gemini kotası/hatası veya gecikmesi varsa Groq modellerini sırayla dene
             if not gemini_success:
                 groq_success = False
-                last_groq_err = ""
 
                 for g_model in GROQ_MODELS:
                     try:
@@ -180,16 +178,12 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         groq_success = True
                         break
 
-                    except Exception as groq_err:
-                        last_groq_err = str(groq_err)
+                    except Exception:
                         continue
 
                 if not groq_success:
-                    assistant_response = (
-                        "Patron Gemini kotasına takıldık ve yedek Groq modellerine bağlanırken bir sorun oluştu. "
-                        f"Kısa süre sonra tekrar dene! (Detay: {last_groq_err})"
-                    )
-                    st.error(assistant_response)
+                    assistant_response = "Patron hatlarda anlık bir yoğunluk var, 3-5 saniye bekleyip tekrar yaz!"
+                    st.warning(assistant_response)
                     used_engine = "Bağlantı Bekleniyor"
 
             # "sistem" sorulduysa kullanılan motoru metinde de garanti altına al
