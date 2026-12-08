@@ -46,10 +46,37 @@ groq_client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
 # Model Tanımları
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-GROQ_MODELS = [
+FALLBACK_GROQ_MODELS = [
     "llama-3.1-8b-instant",
     "llama-3.3-70b-versatile",
 ]
+
+
+def get_groq_models() -> list[str]:
+    """Groq hesabında erişilebilir modelleri dinamik olarak listeler."""
+    discovered = []
+    try:
+        models_resp = groq_client.models.list()
+        for m in getattr(models_resp, "data", []):
+            model_id = getattr(m, "id", None)
+            if model_id:
+                discovered.append(model_id)
+    except Exception:
+        pass
+
+    # Önce hızlı/yaygın modelleri öne koy, sonra keşfedilen diğerlerini ekle
+    ordered = []
+    for preferred in FALLBACK_GROQ_MODELS:
+        if preferred in discovered and preferred not in ordered:
+            ordered.append(preferred)
+    for m_id in discovered:
+        if m_id not in ordered:
+            ordered.append(m_id)
+    for fallback in FALLBACK_GROQ_MODELS:
+        if fallback not in ordered:
+            ordered.append(fallback)
+    return ordered
+
 
 # Sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino ve robotik öğreten enerjik, esprili ve bilge bir atölye asistanısın.
@@ -91,7 +118,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
             used_engine = ""
             gemini_success = False
 
-            # 1. ADIM: Önce Google Gemini (3.5-flash-lite) dene (akış sırasındaki kota hatalarını da yakala)
+            # 1. ADIM: Önce Google Gemini (3.5-flash-lite) dene
             try:
                 effective_prompt = prompt
                 if is_system_query:
@@ -136,15 +163,15 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     gemini_success = False
 
             except Exception:
-                # Kota (429), yoğunluk (503) veya akış hatasında Groq'a düş
                 gemini_success = False
 
-            # 2. ADIM: Gemini kotası dolduysa veya hata verdiyse Groq modellerini sırayla dene
+            # 2. ADIM: Gemini kotası dolduysa veya hata verdiyse Groq modellerini dinamik çekip dene
             if not gemini_success:
                 groq_success = False
-                last_groq_err = ""
+                errors_log = []
+                candidate_models = get_groq_models()
 
-                for g_model in GROQ_MODELS:
+                for g_model in candidate_models:
                     try:
                         groq_messages = [{"role": "system", "content": sistem_komutu}]
                         for idx, msg in enumerate(st.session_state.messages):
@@ -179,13 +206,14 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             break
 
                     except Exception as groq_err:
-                        last_groq_err = str(groq_err)
+                        errors_log.append(f"{g_model}: {groq_err}")
                         continue
 
                 if not groq_success:
+                    detail_text = " | ".join(errors_log[:2]) if errors_log else "Groq yanıt vermedi."
                     assistant_response = (
                         "Patron Gemini kotasına takıldık ve yedek Groq modellerine bağlanırken bir sorun oluştu. "
-                        f"Kısa süre sonra tekrar dene! (Detay: {last_groq_err})"
+                        f"Kısa süre sonra tekrar dene! (Detay: {detail_text})"
                     )
                     st.error(assistant_response)
                     used_engine = "Bağlantı Bekleniyor"
