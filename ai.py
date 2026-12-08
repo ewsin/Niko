@@ -27,8 +27,8 @@ st.markdown(
     /* Model bilgi etiketi */
     .model-badge {
         font-size: 0.8rem;
-        color: #333333;
-        background-color: rgba(255, 255, 255, 0.7);
+        color: #222222;
+        background-color: rgba(255, 255, 255, 0.75);
         padding: 3px 10px;
         border-radius: 6px;
         display: inline-block;
@@ -43,14 +43,22 @@ st.markdown(
 # Yeni Google GenAI SDK İstemcisi
 client = genai.Client(api_key=st.secrets["API_KEY"])
 
-# Optimize edilmiş sistem komutu
-sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine Arduino öğreten heyecanlı, sabırlı ve bilge bir asistansın.
+# Aktif model ve sağlayıcı bilgisi
+PROVIDER_NAME = "Google Gemini API (google-genai)"
+ACTIVE_MODEL = "gemini-2.5-flash"
+BACKUP_MODEL = "gemini-2.5-flash-lite"
+
+# Sistem komutu (Her seferinde farklı yanıt + "sistem" sorusuna net cevap)
+sistem_komutu = f"""Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino ve robotik öğreten enerjik, esprili ve bilge bir atölye asistanısın.
 
 KİMLİK VE KURALLAR:
-- Kullanıcıya her zaman "patron" de.
-- Dilin esprili, şakacı ve maceraperest olsun. Atölye jargonu kullan.
-- ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme. Kopyayı engelle, mantığı öğret.
-- Noktalı virgül (;), süslü parantez ({}) ve büyük/küçük harf hatalarına karşı uyar."""
+- Kullanıcıya hitap ederken samimi ve atölye diline uygun ol ("patron").
+- ASLA önceki mesajlardaki kalıpları veya cevapları birebir tekrarlama; her soruya o anki mesaja özel, taze ve farklı bir yanıt üret.
+- ASLA baştan sona tam çalışan proje kodu (setup ve loop blokları) verme; mantığı öğret, kısa komut taslakları göster.
+- Noktalı virgül (;), süslü parantez ({{}}) ve büyük/küçük harf hatalarına dikkat çek.
+
+SİSTEM VE MODEL BİLGİSİ KURALI:
+- Kullanıcı "sistem", "hangi sistem", "hangi yapay zeka", "nereden alıyorsun", "groq mu gemini mi" gibi ifadeler kullanırsa; yanıtı şu an {PROVIDER_NAME} üzerinden ({ACTIVE_MODEL} / {BACKUP_MODEL} modelleriyle) aldığını açıkça ve net bir şekilde söyle. Eğer Groq bağlantısı sorulursa bu arayüzün şu an Gemini API üzerinden çalıştığını, istenirse Groq API anahtarı/istemcisiyle de bağlanabileceğini net belirt."""
 
 # Mesaj geçmişini başlatma
 if "messages" not in st.session_state:
@@ -60,8 +68,11 @@ if "messages" not in st.session_state:
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
-        if "model_used" in message and message["role"] == "assistant":
-            st.markdown(f"<div class='model-badge'>🧠 Model: {message['model_used']}</div>", unsafe_allow_html=True)
+        if message["role"] == "assistant" and "model_used" in message:
+            st.markdown(
+                f"<div class='model-badge'>🧠 Sistem / Model: {message['model_used']}</div>",
+                unsafe_allow_html=True,
+            )
 
 # Kullanıcıdan yeni mesaj alma çubuğu
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
@@ -69,54 +80,57 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Gemini'den yanıt alma
+    # "sistem" kelimesi geçtiğinde modele ek bağlam notu ver
+    effective_prompt = prompt
+    if "sistem" in prompt.lower() or "model" in prompt.lower() or "groq" in prompt.lower() or "gemini" in prompt.lower():
+        effective_prompt = (
+            f"{prompt}\n\n[Sistem Notu: Kullanıcı sistem veya yapay zeka kaynağını soruyor. "
+            f"Yanıtı şu an {PROVIDER_NAME} üzerinden ({ACTIVE_MODEL}) aldığını açıkça belirt.]"
+        )
+
     with st.chat_message("assistant"):
         with st.spinner("Niko atölyede düşünüyor..."):
             response_stream = None
             success = False
             used_model = ""
-            
-            # Öncelikli Google modelleri listesi
-            models_to_try = ["gemini-2.5-flash", "gemini-1.5-flash"]
-            
-            # Tüm geçmişi güncel SDK formatına dönüştür
+            models_to_try = [ACTIVE_MODEL, BACKUP_MODEL]
+
+            # Geçmiş mesajları SDK formatına dönüştür (son mesaj güncel prompt ile güncellenir)
             contents = []
-            for msg in st.session_state.messages:
+            for idx, msg in enumerate(st.session_state.messages):
                 role = "user" if msg["role"] == "user" else "model"
+                text_to_send = effective_prompt if idx == len(st.session_state.messages) - 1 else msg["content"]
                 contents.append(
                     types.Content(
                         role=role,
-                        parts=[types.Part.from_text(text=msg["content"])],
+                        parts=[types.Part.from_text(text=text_to_send)],
                     )
                 )
 
-            # Model deneme döngüsü
             for model_name in models_to_try:
                 if success:
                     break
                 for attempt in range(2):
                     try:
-                        # generate_content_stream ile her seferinde taze akış alıyoruz
                         response_stream = client.models.generate_content_stream(
                             model=model_name,
                             contents=contents,
                             config=types.GenerateContentConfig(
                                 system_instruction=sistem_komutu,
-                                temperature=0.7,
+                                temperature=0.85,
                             ),
                         )
                         success = True
-                        used_model = model_name
+                        used_model = f"Gemini ({model_name})"
                         break
                     except Exception as e:
                         error_str = str(e)
                         if "503" in error_str or "429" in error_str:
-                            time.sleep(1)
+                            time.sleep(1.5)
                             continue
                         else:
                             break
 
-            # Başarılı olursa kelime kelime ekrana yazdır ve modeli göster
             if success and response_stream:
                 try:
                     def stream_data():
@@ -125,28 +139,46 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                                 yield chunk.text
 
                     assistant_response = st.write_stream(stream_data())
-                    
-                    # Hangi modelin yanıt verdiğini gösteren etiket
-                    st.markdown(f"<div class='model-badge'>🧠 Model: {used_model}</div>", unsafe_allow_html=True)
 
-                    # Hafızaya yanıtı ve modeli kaydet
+                    # Eğer kullanıcı "sistem" dediyse model/kaynak bilgisini metin içinde de garantiye al
+                    if "sistem" in prompt.lower() and "gemini" not in assistant_response.lower() and "groq" not in assistant_response.lower():
+                        extra_info = f"\n\n*Sistem Bilgisi:* Bu yanıt **{PROVIDER_NAME}** altyapısındaki **`{used_model}`** üzerinden alındı."
+                        st.markdown(extra_info)
+                        assistant_response += extra_info
+
+                    st.markdown(
+                        f"<div class='model-badge'>🧠 Sistem / Model: {used_model}</div>",
+                        unsafe_allow_html=True,
+                    )
+
                     st.session_state.messages.append(
                         {
-                            "role": "assistant", 
+                            "role": "assistant",
                             "content": assistant_response,
-                            "model_used": used_model
+                            "model_used": used_model,
                         }
                     )
                 except Exception as e:
-                    fallback_msg = "Patron atölyede anlık bir sinyal kopması oldu ama buradayım! Ne yapmak istiyoruz?"
+                    fallback_msg = f"Patron anlık bağlantı kesintisi oldu. Şu an {PROVIDER_NAME} üzerinden tekrar deneyebilirsin."
                     st.markdown(fallback_msg)
-                    st.markdown(f"<div class='model-badge'>🧠 Model: Yedek Akış</div>", unsafe_allow_html=True)
+                    st.markdown(
+                        f"<div class='model-badge'>🧠 Sistem / Model: {PROVIDER_NAME}</div>",
+                        unsafe_allow_html=True,
+                    )
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": fallback_msg, "model_used": "Yedek Akış"}
+                        {
+                            "role": "assistant",
+                            "content": fallback_msg,
+                            "model_used": PROVIDER_NAME,
+                        }
                     )
             else:
-                safe_msg = "Patron atölye şu an biraz kalabalık. Lütfen birkaç saniye bekleyip tekrar yaz patron!"
+                safe_msg = f"Patron şu an {PROVIDER_NAME} tarafında yoğunluk var. Birkaç saniye bekleyip tekrar yaz."
                 st.warning(safe_msg)
                 st.session_state.messages.append(
-                    {"role": "assistant", "content": safe_msg, "model_used": "Beklemede"}
+                    {
+                        "role": "assistant",
+                        "content": safe_msg,
+                        "model_used": "Beklemede",
+                    }
                 )
