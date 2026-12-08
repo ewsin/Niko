@@ -51,27 +51,11 @@ def get_clients():
 gemini_client, groq_client = get_clients()
 
 # Model Tanımları
-GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
-PREFERRED_GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
-
-
-def build_groq_model_list(client: Groq) -> list[str]:
-    models_to_try = list(PREFERRED_GROQ_MODELS)
-    try:
-        resp = client.models.list()
-        data = getattr(resp, "data", None)
-        if data:
-            for item in data:
-                mid = getattr(item, "id", "")
-                if isinstance(mid, str) and mid:
-                    low = mid.lower()
-                    if not any(bad in low for bad in ["whisper", "guard", "tts", "embed", "safeguard"]):
-                        if mid not in models_to_try:
-                            models_to_try.append(mid)
-    except Exception:
-        pass
-    return models_to_try
-
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GROQ_MODELS = [
+    "llama-3.1-8b-instant",
+    "llama-3.3-70b-versatile",
+]
 
 # Hızlı ve atik sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
@@ -109,61 +93,54 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
             used_engine = ""
             gemini_success = False
 
-            # 1. ADIM: Hızlı Gemini Flash-Lite Modelleri
-            for gem_model in GEMINI_MODELS:
-                if gemini_success:
-                    break
-                try:
-                    effective_prompt = prompt
-                    if is_system_query:
-                        effective_prompt = (
-                            f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gem_model}) üzerinden verdiğini açıkça yaz.]"
-                        )
-
-                    contents = []
-                    for idx, msg in enumerate(recent_messages):
-                        role = "user" if msg["role"] == "user" else "model"
-                        text_to_send = effective_prompt if idx == len(recent_messages) - 1 else msg["content"]
-                        contents.append(
-                            types.Content(
-                                role=role,
-                                parts=[types.Part.from_text(text=text_to_send)],
-                            )
-                        )
-
-                    response_stream = gemini_client.models.generate_content_stream(
-                        model=gem_model,
-                        contents=contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=sistem_komutu,
-                            temperature=0.75,
-                            max_output_tokens=280,
-                        ),
+            # 1. ADIM: Hızlı Gemini (3.5-flash-lite)
+            try:
+                effective_prompt = prompt
+                if is_system_query:
+                    effective_prompt = (
+                        f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({GEMINI_MODEL}) üzerinden verdiğini açıkça yaz.]"
                     )
 
-                    collected_chunks = []
+                contents = []
+                for idx, msg in enumerate(recent_messages):
+                    role = "user" if msg["role"] == "user" else "model"
+                    text_to_send = effective_prompt if idx == len(recent_messages) - 1 else msg["content"]
+                    contents.append(
+                        types.Content(
+                            role=role,
+                            parts=[types.Part.from_text(text=text_to_send)],
+                        )
+                    )
+
+                response_stream = gemini_client.models.generate_content_stream(
+                    model=GEMINI_MODEL,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=sistem_komutu,
+                        temperature=0.75,
+                        max_output_tokens=280,
+                    ),
+                )
+
+                def gem_stream():
                     for chunk in response_stream:
                         if chunk.text:
-                            collected_chunks.append(chunk.text)
+                            yield chunk.text
 
-                    if collected_chunks:
-                        full_gem_text = "".join(collected_chunks)
-                        assistant_response = st.write_stream(iter(collected_chunks))
-                        if not assistant_response:
-                            assistant_response = full_gem_text
-                        used_engine = f"Google Gemini ({gem_model})"
-                        gemini_success = True
+                assistant_response = st.write_stream(gem_stream())
+                if assistant_response and assistant_response.strip():
+                    used_engine = f"Google Gemini ({GEMINI_MODEL})"
+                    gemini_success = True
 
-                except Exception:
-                    continue
+            except Exception:
+                gemini_success = False
 
-            # 2. ADIM: Gemini kotası/yoğunluğu varsa beklemeden Groq'a geç
+            # 2. ADIM: Gemini kota/yoğunluk verirse beklemeden Groq'a geç
             if not gemini_success:
                 groq_success = False
                 last_groq_err = ""
-                candidate_models = build_groq_model_list(groq_client)
 
-                for g_model in candidate_models:
+                for g_model in GROQ_MODELS:
                     try:
                         groq_messages = [{"role": "system", "content": sistem_komutu}]
                         for idx, msg in enumerate(recent_messages):
@@ -183,17 +160,14 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             max_tokens=280,
                         )
 
-                        groq_chunks = []
-                        for chunk in groq_stream:
-                            delta = chunk.choices[0].delta.content
-                            if delta:
-                                groq_chunks.append(delta)
+                        def groq_stream():
+                            for chunk in groq_stream:
+                                delta = chunk.choices[0].delta.content
+                                if delta:
+                                    yield delta
 
-                        if groq_chunks:
-                            full_groq_text = "".join(groq_chunks)
-                            assistant_response = st.write_stream(iter(groq_chunks))
-                            if not assistant_response:
-                                assistant_response = full_groq_text
+                        assistant_response = st.write_stream(groq_stream())
+                        if assistant_response and assistant_response.strip():
                             used_engine = f"Groq ({g_model}) [Yedek Devrede]"
                             groq_success = True
                             break
@@ -203,10 +177,9 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         continue
 
                 if not groq_success:
-                    err_info = last_groq_err if last_groq_err else "GROQ_API_KEY geçersiz veya aktif Groq modeli bulunamadı."
                     assistant_response = (
-                        "Patron şu an yedek Groq hattına bağlanamadık. "
-                        f"Secrets içindeki GROQ_API_KEY anahtarını kontrol et! (Detay: {err_info})"
+                        "Patron hatlarda anlık bir yoğunluk var, 3 saniye bekleyip tekrar yaz! "
+                        f"(Detay: {last_groq_err})"
                     )
                     st.warning(assistant_response)
                     used_engine = "Bağlantı Bekleniyor"
