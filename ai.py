@@ -2,7 +2,6 @@ from google import genai
 from google.genai import types
 from groq import Groq
 import streamlit as st
-import time
 
 # Sayfa tasarımı
 st.set_page_config(page_title="Niko", page_icon="🦄")
@@ -47,7 +46,11 @@ groq_client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
 # Model Tanımları
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-GROQ_MODEL = "llama-3.3-70b-versatile"  # Groq'un hızlı ve güçlü modeli (alternatif: llama-3.1-8b-instant)
+GROQ_MODELS = [
+    "llama-3.1-8b-instant",
+    "llama-3.3-70b-versatile",
+    "gemma2-9b-it",
+]
 
 # Sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino ve robotik öğreten enerjik, esprili ve bilge bir atölye asistanısın.
@@ -128,40 +131,52 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                 gemini_success = True
 
             except Exception:
-                # Gemini kota (429), yoğunluk (503) veya herhangi bir hata verirse sessizce Groq'a geç
                 gemini_success = False
 
-            # 2. ADIM: Gemini kotası dolduysa veya hata verdiyse otomatik Groq'a geç
+            # 2. ADIM: Gemini kotası/hatası varsa Groq modellerini sırayla dene
             if not gemini_success:
-                try:
-                    groq_messages = [{"role": "system", "content": sistem_komutu}]
-                    for idx, msg in enumerate(st.session_state.messages):
-                        content_text = msg["content"]
-                        if idx == len(st.session_state.messages) - 1 and is_system_query:
-                            content_text = (
-                                f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için bu yanıtı şu an "
-                                f"Groq API üzerinden ({GROQ_MODEL}) verdiğini açıkça belirt.]"
-                            )
-                        groq_messages.append({"role": msg["role"], "content": content_text})
+                groq_success = False
+                last_groq_err = ""
 
-                    groq_stream = groq_client.chat.completions.create(
-                        model=GROQ_MODEL,
-                        messages=groq_messages,
-                        stream=True,
-                        temperature=0.85,
+                for g_model in GROQ_MODELS:
+                    try:
+                        groq_messages = [{"role": "system", "content": sistem_komutu}]
+                        for idx, msg in enumerate(st.session_state.messages):
+                            content_text = msg["content"]
+                            if idx == len(st.session_state.messages) - 1 and is_system_query:
+                                content_text = (
+                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için bu yanıtı şu an "
+                                    f"Groq API üzerinden ({g_model}) verdiğini açıkça belirt.]"
+                                )
+                            groq_messages.append({"role": msg["role"], "content": content_text})
+
+                        groq_stream = groq_client.chat.completions.create(
+                            model=g_model,
+                            messages=groq_messages,
+                            stream=True,
+                            temperature=0.85,
+                        )
+
+                        def stream_groq():
+                            for chunk in groq_stream:
+                                delta = chunk.choices[0].delta.content
+                                if delta:
+                                    yield delta
+
+                        assistant_response = st.write_stream(stream_groq())
+                        used_engine = f"Groq ({g_model}) [Yedek Devrede]"
+                        groq_success = True
+                        break
+
+                    except Exception as groq_err:
+                        last_groq_err = str(groq_err)
+                        continue
+
+                if not groq_success:
+                    assistant_response = (
+                        "Patron Gemini kotasına takıldık ve yedek Groq modellerine bağlanırken bir sorun oluştu. "
+                        f"Kısa süre sonra tekrar dene! (Detay: {last_groq_err})"
                     )
-
-                    def stream_groq():
-                        for chunk in groq_stream:
-                            delta = chunk.choices[0].delta.content
-                            if delta:
-                                yield delta
-
-                    assistant_response = st.write_stream(stream_groq())
-                    used_engine = f"Groq ({GROQ_MODEL}) [Yedek Devrede]"
-
-                except Exception as groq_err:
-                    assistant_response = f"Patron hem Gemini hem de Groq hattında anlık bir kesinti oldu. Birkaç saniye sonra tekrar dene! ({groq_err})"
                     st.error(assistant_response)
                     used_engine = "Bağlantı Bekleniyor"
 
