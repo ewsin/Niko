@@ -49,7 +49,6 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 GROQ_MODELS = [
     "llama-3.1-8b-instant",
     "llama-3.3-70b-versatile",
-    "gemma2-9b-it",
 ]
 
 # Sistem komutu
@@ -92,7 +91,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
             used_engine = ""
             gemini_success = False
 
-            # 1. ADIM: Önce Google Gemini (3.5-flash-lite) dene
+            # 1. ADIM: Önce Google Gemini (3.5-flash-lite) dene (akış sırasındaki kota hatalarını da yakala)
             try:
                 effective_prompt = prompt
                 if is_system_query:
@@ -121,19 +120,26 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                     ),
                 )
 
-                def gemini_stream():
-                    for chunk in response_stream:
-                        if chunk.text:
-                            yield chunk.text
+                collected_chunks = []
+                for chunk in response_stream:
+                    if chunk.text:
+                        collected_chunks.append(chunk.text)
 
-                assistant_response = st.write_stream(gemini_stream())
-                used_engine = f"Google Gemini ({GEMINI_MODEL})"
-                gemini_success = True
+                if collected_chunks:
+                    full_gem_text = "".join(collected_chunks)
+                    assistant_response = st.write_stream(iter(collected_chunks))
+                    if not assistant_response:
+                        assistant_response = full_gem_text
+                    used_engine = f"Google Gemini ({GEMINI_MODEL})"
+                    gemini_success = True
+                else:
+                    gemini_success = False
 
             except Exception:
+                # Kota (429), yoğunluk (503) veya akış hatasında Groq'a düş
                 gemini_success = False
 
-            # 2. ADIM: Gemini kotası/hatası varsa Groq modellerini sırayla dene
+            # 2. ADIM: Gemini kotası dolduysa veya hata verdiyse Groq modellerini sırayla dene
             if not gemini_success:
                 groq_success = False
                 last_groq_err = ""
@@ -157,16 +163,20 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                             temperature=0.85,
                         )
 
-                        def stream_groq():
-                            for chunk in groq_stream:
-                                delta = chunk.choices[0].delta.content
-                                if delta:
-                                    yield delta
+                        groq_chunks = []
+                        for chunk in groq_stream:
+                            delta = chunk.choices[0].delta.content
+                            if delta:
+                                groq_chunks.append(delta)
 
-                        assistant_response = st.write_stream(stream_groq())
-                        used_engine = f"Groq ({g_model}) [Yedek Devrede]"
-                        groq_success = True
-                        break
+                        if groq_chunks:
+                            full_groq_text = "".join(groq_chunks)
+                            assistant_response = st.write_stream(iter(groq_chunks))
+                            if not assistant_response:
+                                assistant_response = full_groq_text
+                            used_engine = f"Groq ({g_model}) [Yedek Devrede]"
+                            groq_success = True
+                            break
 
                     except Exception as groq_err:
                         last_groq_err = str(groq_err)
