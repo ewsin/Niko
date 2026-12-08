@@ -37,27 +37,18 @@ st.markdown(
 )
 
 # İstemciler
-gemini_client = genai.Client(
-    api_key=st.secrets["API_KEY"],
-    http_options={"timeout": 8.0},
-)
-groq_client = Groq(
-    api_key=st.secrets["GROQ_API_KEY"],
-    timeout=8.0,
-)
+gemini_client = genai.Client(api_key=st.secrets["API_KEY"])
+groq_client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
-# Model Tanımları
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-GROQ_MODELS = [
-    "llama-3.1-8b-instant",
-    "llama-3.3-70b-versatile",
-]
+# Hızlı model önceliği
+GEMINI_FAST_MODELS = ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]
+GROQ_FAST_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
 # Hız odaklı kısa sistem komutu
-sistem_komutu = """Sen Niko'sun. TEKNOFEST ve MEB Robot Yarışması öğrencilerine Arduino öğreten hızlı ve esprili bir asistansın.
+sistem_komutu = """Sen Niko'sun. TEKNOFEST ve MEB Robot Yarışması'na hazırlanan ortaokul öğrencilerine hızlı, esprili ve net Arduino mantığı öğretirsin.
 - Kullanıcıya "patron" de.
-- Kısa, net ve hızlı yaz.
-- Tam çalışan proje kodu verme; mantığı öğret, kısa komut taslağı göster ve ; {} büyük/küçük harf hatasına dikkat çek.
+- Kısa, öz ve enerjik yaz; uzatma.
+- Tam çalışan proje kodu verme; sadece mantık, kısa komut taslağı ve ; {} büyük/küçük harf uyarısı ver.
 - "sistem" veya model sorulursa hangi sağlayıcı ve modelin yanıt verdiğini net söyle."""
 
 if "messages" not in st.session_state:
@@ -68,121 +59,112 @@ for message in st.session_state.messages:
         st.markdown(message["content"])
         if message["role"] == "assistant" and "model_used" in message:
             st.markdown(
-                f"<div class='model-badge'>⚡ Aktif Motor: {message['model_used']}</div>",
+                f"<div class='model-badge'>⚡ Hızlı Motor: {message['model_used']}</div>",
                 unsafe_allow_html=True,
             )
 
-if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
+if prompt := st.chat_input("Niko'ya hızlı görev ver..."):
     st.chat_message("user").markdown(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
     lower_prompt = prompt.lower()
     is_system_query = any(k in lower_prompt for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
-    recent_messages = st.session_state.messages[-4:]
+
+    # Hız için son 6 mesajı bağlam olarak al
+    recent_messages = st.session_state.messages[-6:]
 
     with st.chat_message("assistant"):
-        with st.spinner("Niko atölyede düşünüyor..."):
-            assistant_response = ""
-            used_engine = ""
-            responded = False
+        assistant_response = ""
+        used_engine = ""
+        responded = False
 
-            # 1. ADIM: Gemini 3.5 Flash-Lite
+        # 1. ADIM: Gemini Flash-Lite modellerini beklemeden (sleep olmadan) dene
+        for g_model in GEMINI_FAST_MODELS:
+            if responded:
+                break
             try:
-                effective_prompt = prompt
-                if is_system_query:
-                    effective_prompt = (
-                        f"{prompt}\n\n[Sistem Notu: Yanıtı Google Gemini ({GEMINI_MODEL}) üzerinden verdiğini açıkça yaz.]"
-                    )
-
                 contents = []
                 for idx, msg in enumerate(recent_messages):
                     role = "user" if msg["role"] == "user" else "model"
-                    text_to_send = effective_prompt if idx == len(recent_messages) - 1 else msg["content"]
-                    contents.append(
-                        types.Content(
-                            role=role,
-                            parts=[types.Part.from_text(text=text_to_send)],
-                        )
-                    )
+                    text = msg["content"]
+                    if idx == len(recent_messages) - 1 and is_system_query:
+                        text = f"{prompt}\n[Sistem: Yanıtı Google Gemini ({g_model}) ile verdiğini açıkça yaz.]"
+                    contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
 
-                response_stream = gemini_client.models.generate_content_stream(
-                    model=GEMINI_MODEL,
+                stream = gemini_client.models.generate_content_stream(
+                    model=g_model,
                     contents=contents,
                     config=types.GenerateContentConfig(
                         system_instruction=sistem_komutu,
-                        temperature=0.75,
-                        max_output_tokens=300,
+                        temperature=0.7,
+                        max_output_tokens=450,
                     ),
                 )
 
-                def gemini_stream():
-                    for chunk in response_stream:
+                def gem_gen():
+                    for chunk in stream:
                         if chunk.text:
                             yield chunk.text
 
-                assistant_response = st.write_stream(gemini_stream())
-                if assistant_response.strip():
-                    used_engine = f"Google Gemini ({GEMINI_MODEL})"
+                assistant_response = st.write_stream(gem_gen())
+                if assistant_response:
+                    used_engine = f"Gemini ({g_model})"
                     responded = True
-
             except Exception:
-                responded = False
+                continue
 
-            # 2. ADIM: Groq Yedek Modelleri
-            if not responded:
-                for g_model in GROQ_MODELS:
-                    try:
-                        groq_messages = [{"role": "system", "content": sistem_komutu}]
-                        for idx, msg in enumerate(recent_messages):
-                            content_text = msg["content"]
-                            if idx == len(recent_messages) - 1 and is_system_query:
-                                content_text = (
-                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası/yoğunluğu nedeniyle yanıtı "
-                                    f"Groq ({g_model}) üzerinden verdiğini açıkça yaz.]"
-                                )
-                            groq_messages.append({"role": msg["role"], "content": content_text})
+        # 2. ADIM: Gemini yavaşsa veya kotaya takıldıysa beklemeden Groq'a geç
+        if not responded:
+            for q_model in GROQ_FAST_MODELS:
+                if responded:
+                    break
+                try:
+                    groq_msgs = [{"role": "system", "content": sistem_komutu}]
+                    for idx, msg in enumerate(recent_messages):
+                        content = msg["content"]
+                        if idx == len(recent_messages) - 1 and is_system_query:
+                            content = f"{prompt}\n[Sistem: Yanıtı Groq ({q_model}) ile verdiğini açıkça yaz.]"
+                        groq_msgs.append({"role": msg["role"], "content": content})
 
-                        groq_stream = groq_client.chat.completions.create(
-                            model=g_model,
-                            messages=groq_messages,
-                            stream=True,
-                            temperature=0.75,
-                            max_tokens=300,
-                        )
+                    groq_stream = groq_client.chat.completions.create(
+                        model=q_model,
+                        messages=groq_msgs,
+                        stream=True,
+                        temperature=0.7,
+                        max_tokens=450,
+                    )
 
-                        def stream_groq():
-                            for chunk in groq_stream:
-                                delta = chunk.choices[0].delta.content
-                                if delta:
-                                    yield delta
+                    def groq_gen():
+                        for chunk in groq_stream:
+                            delta = chunk.choices[0].delta.content
+                            if delta:
+                                yield delta
 
-                        assistant_response = st.write_stream(stream_groq())
-                        if assistant_response.strip():
-                            used_engine = f"Groq ({g_model}) [Yedek Devrede]"
-                            responded = True
-                            break
+                    assistant_response = st.write_stream(groq_gen())
+                    if assistant_response:
+                        used_engine = f"Groq ({q_model})"
+                        responded = True
+                except Exception:
+                    continue
 
-                    except Exception:
-                        continue
+        if not responded:
+            assistant_response = "Patron hatlar anlık yoğun, 2 saniye sonra tekrar yaz!"
+            st.warning(assistant_response)
+            used_engine = "Beklemede"
 
-            if not responded:
-                assistant_response = "Patron hatlarda anlık bir yoğunluk var, 3-5 saniye bekleyip tekrar yaz!"
-                st.warning(assistant_response)
-                used_engine = "Bağlantı Bekleniyor"
+        if is_system_query and used_engine not in assistant_response and responded:
+            note = f"\n\n*Sistem:* Şu an **`{used_engine}`** aktif."
+            st.markdown(note)
+            assistant_response += note
 
-            if is_system_query and responded and used_engine not in assistant_response:
-                extra_note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{used_engine}`** üzerinden üretildi."
-                st.markdown(extra_note)
-                assistant_response += extra_note
-
-            st.markdown(
-                f"<div class='model-badge'>⚡ Aktif Motor: {used_engine}</div>",
-                unsafe_allow_html=True,
-            )
-            st.session_state.messages.append(
-                {
-                    "role": "assistant",
-                    "content": assistant_response,
-                    "model_used": used_engine,
-                }
-            )
+        st.markdown(
+            f"<div class='model-badge'>⚡ Hızlı Motor: {used_engine}</div>",
+            unsafe_allow_html=True,
+        )
+        st.session_state.messages.append(
+            {
+                "role": "assistant",
+                "content": assistant_response,
+                "model_used": used_engine,
+            }
+        )
