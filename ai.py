@@ -134,35 +134,4 @@ def build_groq_model_list(client: Groq) -> list[str]:
                 mid = getattr(item, "id", "")
                 if isinstance(mid, str) and mid:
                     low = mid.lower()
-                    if not any(bad in low for bad in ["whisper", "guard", "tts", "embed", "safeguard"]):
-                        if mid not in models_to_try:
-                            models_to_try.append(mid)
-    except Exception:
-        pass
-    return models_to_try
-
-
-# Hızlı ve atik sistem komutu
-sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
-
-KİMLİK VE KURALLAR:
-- Kullanıcıya "patron" de.
-- Çok düşünme, lafı uzatma; net, esprili ve hızlı cevap ver.
-- Tam çalışan proje kodu (setup ve loop blokları) verme; mantığı öğret, kısa komut taslağı göster.
-- Noktalı virgül (;), süslü parantez ({}) ve büyük/küçük harf hatalarına dikkat çek.
-- "sistem", "hangi sistem", "hangi model" veya "nereden alıyorsun" denirse hangi sağlayıcı ve modelden yanıt verdiğini açıkça söyle."""
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message["role"] == "assistant" and "model_used" in message:
-            st.markdown(
-                f"<div class='model-badge'>🌸 Aktif Motor: {message['model_used']}</div>",
-                unsafe_allow_html=True,
-            )
-
-if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
-    st.chat
+                    if not any(bad in low for bad in ["whisper", "guard", "tts", "embed",
