@@ -18,31 +18,22 @@ def get_clients():
 
 
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
-PREFERRED_GROQ = [
-    "llama-3.1-8b-instant",
-    "openai/gpt-oss-20b",
-    "openai/gpt-oss-120b",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
-]
-BAD_GROQ_KEYWORDS = ["whisper", "guard", "tts", "embed", "safeguard", "playai", "orpheus"]
+PREFERRED_GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
 
-def get_active_groq_models(client: Groq) -> list[str]:
+def build_groq_model_list(client: Groq) -> list[str]:
+    models = list(PREFERRED_GROQ_MODELS)
     try:
         resp = client.models.list()
-        live_models = []
         for item in getattr(resp, "data", []) or []:
             mid = getattr(item, "id", "")
-            if mid and not any(b in mid.lower() for b in BAD_GROQ_KEYWORDS):
-                live_models.append(mid)
-        if live_models:
-            ordered = [m for m in PREFERRED_GROQ if m in live_models]
-            others = [m for m in live_models if m not in ordered]
-            return ordered + others
+            if mid and mid not in models:
+                low = mid.lower()
+                if not any(b in low for b in ["whisper", "guard", "tts", "embed", "safeguard"]):
+                    models.append(mid)
     except Exception:
         pass
-    return list(PREFERRED_GROQ)
+    return models
 
 
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
@@ -172,4 +163,147 @@ st.markdown(
     [data-testid="stChatInput"] textarea::placeholder { color: #B05A7E !important; }
     [data-testid="stChatInput"] button { color: #D63384 !important; }
     [data-testid="stSpinner"] > div { background: rgba(255,255,255,0.85); border: 1.5px solid rgba(255,255,255,0.95); padding: 8px 16px; border-radius: 18px; color: #B81D5B !important; font-weight: 600; display: inline-flex; align-items: center; }
-    .model-badge { font-size: 0.78rem; color: #A61952; background: rgba
+    .model-badge { font-size: 0.78rem; color: #A61952; background: rgba(255,255,255,0.9); border: 1px solid rgba(255,182,210,0.8); padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 8px; font-weight: 700; }
+    .effect-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 0; }
+    .rain-item { position: absolute; top: -10vh; opacity: 0.85; user-select: none; will-change: transform; animation: fallDown linear infinite; }
+    .snow-item { color: #FFFFFF; text-shadow: 0 0 6px rgba(255,182,210,0.9); animation-name: snowFall; }
+    .meteor-item { position: absolute; top: -140px; width: 3px; border-radius: 999px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,105,180,0.85), #FFFFFF); will-change: transform; animation: meteorFall linear infinite; }
+    @keyframes fallDown { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; } 10% { opacity: 0.9; } 90% { opacity: 0.85; } 100% { transform: translateY(115vh) rotate(360deg); opacity: 0; } }
+    @keyframes snowFall { 0% { transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0; } 10% { opacity: 0.95; } 50% { transform: translate3d(20px,55vh,0) rotate(180deg); } 100% { transform: translate3d(-15px,115vh,0) rotate(360deg); opacity: 0; } }
+    @keyframes meteorFall { 0% { transform: translate3d(0,-140px,0) rotate(25deg); opacity: 0; } 10% { opacity: 1; } 85% { opacity: 0.9; } 100% { transform: translate3d(-45vw,120vh,0) rotate(25deg); opacity: 0; } }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+efekt_html = efekt_html_uret(st.session_state.bg_effect)
+if efekt_html:
+    st.markdown(efekt_html, unsafe_allow_html=True)
+
+active_chat = st.session_state.chats[st.session_state.active_id]
+active_messages = active_chat["messages"]
+
+st.title("🦄 Niko:ALLSTAR")
+
+if not active_messages:
+    st.markdown(
+        """
+        <div style="background:rgba(255,255,255,0.68);border:1.5px solid rgba(255,255,255,0.95);border-radius:22px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(214,51,132,0.09);">
+            <h3 style="color:#B81D5B;margin-top:0;">Selam patron! Atölye hazır. 🛠️</h3>
+            <p style="color:#4A152C;margin-bottom:0;">Arduino, sensörler veya kod mantığı hakkında ne takıldıysa sorabilirsin. Sol menüden eski sohbetlerine dönebilir veya arka plan efektini değiştirebilirsin.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+for msg in active_messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if msg["role"] == "assistant" and "model_used" in msg:
+            st.markdown(
+                f"<div class='model-badge'>🌸 Aktif Motor: {msg['model_used']}</div>",
+                unsafe_allow_html=True,
+            )
+
+if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
+    baslik_degisti = False
+    if active_chat["title"] == "Yeni Sohbet":
+        temiz = prompt.strip().replace("\n", " ")
+        active_chat["title"] = temiz[:26] + ("..." if len(temiz) > 26 else "")
+        baslik_degisti = True
+
+    st.chat_message("user").markdown(prompt)
+    active_messages.append({"role": "user", "content": prompt})
+
+    is_sys = any(k in prompt.lower() for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
+    recent = active_messages[-4:]
+
+    with st.chat_message("assistant"):
+        with st.spinner("🦄🌸🎀 Niko atölyede düşünüyor..."):
+            ans, engine, gem_ok = "", "", False
+            try:
+                gemini_client, groq_client = get_clients()
+            except Exception as err:
+                st.error(f"API anahtarları yüklenemedi (Secrets kontrol et): {err}")
+                st.stop()
+
+            for gm in GEMINI_MODELS:
+                if gem_ok:
+                    break
+                try:
+                    ep = (
+                        f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gm}) üzerinden verdiğini açıkça yaz.]"
+                        if is_sys
+                        else prompt
+                    )
+                    contents = [
+                        types.Content(
+                            role="user" if m["role"] == "user" else "model",
+                            parts=[types.Part.from_text(text=ep if i == len(recent) - 1 else m["content"])],
+                        )
+                        for i, m in enumerate(recent)
+                    ]
+                    stream = gemini_client.models.generate_content_stream(
+                        model=gm,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=sistem_komutu,
+                            temperature=0.75,
+                            max_output_tokens=280,
+                        ),
+                    )
+                    chunks = [c.text for c in stream if c.text]
+                    if chunks:
+                        ans = st.write_stream(iter(chunks)) or "".join(chunks)
+                        engine = f"Google Gemini ({gm})"
+                        gem_ok = True
+                except Exception:
+                    continue
+
+            if not gem_ok:
+                grq_ok, last_err = False, ""
+                for gm in build_groq_model_list(groq_client):
+                    try:
+                        g_msgs = [{"role": "system", "content": sistem_komutu}]
+                        for i, m in enumerate(recent):
+                            txt = (
+                                f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için yanıtı Groq ({gm}) üzerinden verdiğini açıkça yaz.]"
+                                if (i == len(recent) - 1 and is_sys)
+                                else m["content"]
+                            )
+                            g_msgs.append({"role": m["role"], "content": txt})
+                        g_stream = groq_client.chat.completions.create(
+                            model=gm,
+                            messages=g_msgs,
+                            stream=True,
+                            temperature=0.75,
+                            max_tokens=280,
+                        )
+                        chunks = [c.choices[0].delta.content for c in g_stream if c.choices[0].delta.content]
+                        if chunks:
+                            ans = st.write_stream(iter(chunks)) or "".join(chunks)
+                            engine = f"Groq ({gm}) [Yedek Devrede]"
+                            grq_ok = True
+                            break
+                    except Exception as e:
+                        last_err = str(e)
+                if not grq_ok:
+                    ans = f"Patron şu an yedek Groq hattına bağlanamadık. (Detay: {last_err or 'Geçersiz anahtar'})"
+                    st.warning(ans)
+                    engine = "Bağlantı Bekleniyor"
+
+            if is_sys and engine not in ans and "Bağlantı" not in engine:
+                note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
+                st.markdown(note)
+                ans += note
+
+            st.markdown(
+                f"<div class='model-badge'>🌸 Aktif Motor: {engine}</div>",
+                unsafe_allow_html=True,
+            )
+            active_messages.append({"role": "assistant", "content": ans, "model_used": engine})
+
+    if baslik_degisti:
+        st.rerun()
+
+# --- KOD SONU ---
