@@ -5,7 +5,6 @@ from google.genai import types
 from groq import Groq
 import streamlit as st
 
-# 1. Sayfa ayarları
 st.set_page_config(page_title="Niko:ALLSTAR", page_icon="🦄", layout="wide")
 
 
@@ -16,32 +15,24 @@ def get_clients():
     return gem, grq
 
 
-# Model Tanımları
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
 PREFERRED_GROQ_MODELS = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
 
 def build_groq_model_list(client: Groq) -> list[str]:
-    models_to_try = list(PREFERRED_GROQ_MODELS)
+    models = list(PREFERRED_GROQ_MODELS)
     try:
-        resp = client.models.list()
-        data = getattr(resp, "data", None)
-        if data:
-            for item in data:
-                mid = getattr(item, "id", "")
-                if isinstance(mid, str) and mid:
-                    low = mid.lower()
-                    if not any(bad in low for bad in ["whisper", "guard", "tts", "embed", "safeguard"]):
-                        if mid not in models_to_try:
-                            models_to_try.append(mid)
+        for item in getattr(client.models.list(), "data", []) or []:
+            mid = getattr(item, "id", "")
+            if mid and mid not in models:
+                if not any(b in mid.lower() for b in ["whisper", "guard", "tts", "embed", "safeguard"]):
+                    models.append(mid)
     except Exception:
         pass
-    return models_to_try
+    return models
 
 
-# Hızlı ve atik sistem komutu
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
-
 KİMLİK VE KURALLAR:
 - Kullanıcıya "patron" de.
 - Çok düşünme, lafı uzatma; net, esprili ve hızlı cevap ver.
@@ -50,63 +41,76 @@ KİMLİK VE KURALLAR:
 - "sistem", "hangi sistem", "hangi model" veya "nereden alıyorsun" denirse hangi sağlayıcı ve modelden yanıt verdiğini açıkça söyle."""
 
 
-# --- SOHBET YÖNETİMİ ---
-def yeni_sohbet_olustur():
-    yeni_id = str(uuid.uuid4())[:8]
-    st.session_state.chats[yeni_id] = {
-        "title": "Yeni Sohbet",
-        "messages": [],
-    }
-    st.session_state.active_chat_id = yeni_id
+def yeni_sohbet():
+    cid = str(uuid.uuid4())[:8]
+    st.session_state.chats[cid] = {"title": "Yeni Sohbet", "messages": []}
+    st.session_state.active_id = cid
 
 
 if "chats" not in st.session_state:
     st.session_state.chats = {}
-    yeni_sohbet_olustur()
+    yeni_sohbet()
 
-if "active_chat_id" not in st.session_state or st.session_state.active_chat_id not in st.session_state.chats:
-    if st.session_state.chats:
-        st.session_state.active_chat_id = list(st.session_state.chats.keys())[-1]
-    else:
-        yeni_sohbet_olustur()
+if "active_id" not in st.session_state or st.session_state.active_id not in st.session_state.chats:
+    st.session_state.active_id = list(st.session_state.chats.keys())[-1]
 
 if "bg_effect" not in st.session_state:
-    st.session_state.bg_effect = "Sade (Efektsiz)"
+    st.session_state.bg_effect = "Sade"
+
+EFEKT_SECENEKLERI = ["Sade", "Yildiz", "Kar", "Meteor", "Emoji"]
+EFEKT_ETIKETLERI = {
+    "Sade": "Sade (Efektsiz)",
+    "Yildiz": "⭐ Yıldız Yağmuru",
+    "Kar": "❄️ Kar Yağışı",
+    "Meteor": "☄️ Meteor Yağmuru",
+    "Emoji": "🦄 Emoji Yağmuru",
+}
 
 
-# --- HAFİF VE HIZLI YAĞMUR EFEKTİ ÜRETİCİ ---
 @st.cache_data
-def arka_plan_efekti_html(efekt_adi: str) -> str:
-    if efekt_adi == "Sade (Efektsiz)":
+def efekt_html_uret(kod: str) -> str:
+    if kod == "Sade":
         return ""
-
     rng = random.Random(42)
-    parcaciklar = []
+    items = []
+    if kod == "Meteor":
+        for _ in range(14):
+            l, d, s, h = rng.uniform(10, 110), rng.uniform(-6, 0), rng.uniform(1.8, 3.8), rng.uniform(65, 120)
+            items.append(f"<span class='meteor-item' style='left:{l:.1f}%;height:{h:.0f}px;animation-duration:{s:.1f}s;animation-delay:{d:.1f}s;'></span>")
+    else:
+        harita = {
+            "Yildiz": (["⭐", "✨", "🌟"], 18, 4.5, 8.5, 14, 24, "rain-item"),
+            "Kar": (["❄️", "❅", "❆"], 22, 6.0, 11.0, 12, 22, "rain-item snow-item"),
+            "Emoji": (["🦄", "🌸", "🎀", "💖", "🤖", "⚡"], 18, 4.0, 8.0, 18, 26, "rain-item"),
+        }
+        syms, adet, s1, s2, b1, b2, cls = harita[kod]
+        for _ in range(adet):
+            l, d, s, b = rng.uniform(2, 96), rng.uniform(-9, 0), rng.uniform(s1, s2), rng.uniform(b1, b2)
+            items.append(f"<span class='{cls}' style='left:{l:.1f}%;font-size:{b:.0f}px;animation-duration:{s:.1f}s;animation-delay:{d:.1f}s;'>{rng.choice(syms)}</span>")
+    return f"<div class='effect-layer'>{''.join(items)}</div>"
 
-    if efekt_adi == "⭐ Yıldız Yağmuru":
-        semboller = ["⭐", "✨", "🌟"]
-        for _ in range(18):
-            left = rng.uniform(2, 96)
-            delay = rng.uniform(-8, 0)
-            dur = rng.uniform(4.5, 8.5)
-            size = rng.uniform(14, 24)
-            sym = rng.choice(semboller)
-            parcaciklar.append(
-                f"<span class='rain-item' style='left:{left:.1f}%;font-size:{size:.0f}px;"
-                f"animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s;'>{sym}</span>"
-            )
 
-    elif efekt_adi == "❄️ Kar Yağışı":
-        semboller = ["❄️", "❅", "❆"]
-        for _ in range(22):
-            left = rng.uniform(2, 96)
-            delay = rng.uniform(-10, 0)
-            dur = rng.uniform(6.0, 11.0)
-            size = rng.uniform(12, 22)
-            sym = rng.choice(semboller)
-            parcaciklar.append(
-                f"<span class='rain-item snow-item' style='left:{left:.1f}%;font-size:{size:.0f}px;"
-                f"animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s;'>{sym}</span>"
-            )
+# --- SOL PANEL ---
+with st.sidebar:
+    st.markdown("### 🦄 Niko:ALLSTAR")
+    if st.button("➕ Yeni Sohbet", use_container_width=True, type="primary"):
+        yeni_sohbet()
+        st.rerun()
 
-    elif efekt_adi == "☄️ Meteor
+    st.markdown("---")
+    st.markdown("#### 💬 Son Sorduğum Sorular")
+    for cid in list(st.session_state.chats.keys())[::-1]:
+        aktif = cid == st.session_state.active_id
+        baslik = st.session_state.chats[cid]["title"]
+        c1, c2 = st.columns([0.80, 0.20])
+        with c1:
+            if st.button(f"{'🌸 ' if aktif else '💬 '}{baslik}", key=f"sel_{cid}", use_container_width=True, type="primary" if aktif else "secondary"):
+                st.session_state.active_id = cid
+                st.rerun()
+        with c2:
+            if st.button("🗑️", key=f"del_{cid}", use_container_width=True):
+                del st.session_state.chats[cid]
+                if not st.session_state.chats:
+                    yeni_sohbet()
+                elif st.session_state.active_id == cid:
+                    st.session_state.active_id = list(st.
