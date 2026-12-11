@@ -157,11 +157,12 @@ def tema_css_uret(kod: str) -> str:
             "sidebar": "rgba(255, 245, 249, 0.90)",
             "sidebar_border": "rgba(255, 255, 255, 0.95)",
             "text": "#4A152C",
+            "write_color": "#B81D5B",
             "title": "#B81D5B",
             "title_glow": "rgba(255, 255, 255, 0.9)",
             "msg_bg": "rgba(255, 255, 255, 0.76)",
             "msg_border": "rgba(255, 255, 255, 0.95)",
-            "input_bg": "rgba(255, 255, 255, 0.90)",
+            "input_bg": "rgba(255, 255, 255, 0.92)",
             "placeholder": "#B05A7E",
             "accent": "#D63384",
             "badge_bg": "rgba(255, 255, 255, 0.92)",
@@ -175,11 +176,12 @@ def tema_css_uret(kod: str) -> str:
             "sidebar": "rgba(11, 16, 38, 0.88)",
             "sidebar_border": "rgba(148, 163, 184, 0.25)",
             "text": "#F1F5F9",
+            "write_color": "#FDE047",
             "title": "#FDE047",
             "title_glow": "rgba(253, 224, 71, 0.35)",
             "msg_bg": "rgba(15, 23, 42, 0.72)",
             "msg_border": "rgba(253, 224, 71, 0.28)",
-            "input_bg": "rgba(15, 23, 42, 0.86)",
+            "input_bg": "rgba(15, 23, 42, 0.88)",
             "placeholder": "#94A3B8",
             "accent": "#FACC15",
             "badge_bg": "rgba(30, 41, 59, 0.92)",
@@ -193,11 +195,12 @@ def tema_css_uret(kod: str) -> str:
             "sidebar": "rgba(18, 34, 54, 0.88)",
             "sidebar_border": "rgba(186, 230, 253, 0.28)",
             "text": "#F0F9FF",
+            "write_color": "#7DD3FC",
             "title": "#BAE6FD",
             "title_glow": "rgba(186, 230, 253, 0.45)",
             "msg_bg": "rgba(15, 30, 48, 0.70)",
             "msg_border": "rgba(186, 230, 253, 0.32)",
-            "input_bg": "rgba(15, 30, 48, 0.86)",
+            "input_bg": "rgba(15, 30, 48, 0.88)",
             "placeholder": "#93C5FD",
             "accent": "#38BDF8",
             "badge_bg": "rgba(23, 45, 70, 0.92)",
@@ -211,11 +214,12 @@ def tema_css_uret(kod: str) -> str:
             "sidebar": "rgba(14, 7, 26, 0.90)",
             "sidebar_border": "rgba(232, 121, 249, 0.25)",
             "text": "#FAF5FF",
+            "write_color": "#F472B6",
             "title": "#F472B6",
             "title_glow": "rgba(244, 114, 182, 0.45)",
             "msg_bg": "rgba(20, 10, 36, 0.74)",
             "msg_border": "rgba(244, 114, 182, 0.30)",
-            "input_bg": "rgba(20, 10, 36, 0.88)",
+            "input_bg": "rgba(20, 10, 36, 0.90)",
             "placeholder": "#C084FC",
             "accent": "#EC4899",
             "badge_bg": "rgba(38, 16, 64, 0.92)",
@@ -229,11 +233,12 @@ def tema_css_uret(kod: str) -> str:
             "sidebar": "rgba(255, 246, 252, 0.90)",
             "sidebar_border": "rgba(255, 255, 255, 0.95)",
             "text": "#3B124A",
+            "write_color": "#A21CAF",
             "title": "#9D174D",
             "title_glow": "rgba(255, 255, 255, 0.95)",
             "msg_bg": "rgba(255, 255, 255, 0.78)",
             "msg_border": "rgba(255, 255, 255, 0.95)",
-            "input_bg": "rgba(255, 255, 255, 0.90)",
+            "input_bg": "rgba(255, 255, 255, 0.92)",
             "placeholder": "#9333EA",
             "accent": "#C026D3",
             "badge_bg": "rgba(255, 255, 255, 0.92)",
@@ -257,10 +262,26 @@ def tema_css_uret(kod: str) -> str:
     h1 {{ color: {t['title']} !important; text-shadow: 0 2px 14px {t['title_glow']}; font-weight: 800 !important; }}
     [data-testid="stChatMessage"] {{ background: {t['msg_bg']} !important; border: 1.5px solid {t['msg_border']} !important; border-radius: 22px !important; padding: 14px 18px !important; margin-bottom: 12px !important; box-shadow: 0 8px 24px rgba(0,0,0,0.12) !important; }}
     [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li, [data-testid="stChatMessage"] span {{ color: {t['text']} !important; font-size: 1.02rem; }}
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p,
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) li {{
+        color: {t['write_color']} !important;
+        font-weight: 600 !important;
+    }}
     [data-testid="stBottom"] > div {{ background: transparent !important; }}
     [data-testid="stChatInput"] {{ background: {t['input_bg']} !important; border: 2px solid {t['msg_border']} !important; border-radius: 26px !important; box-shadow: 0 6px 22px rgba(0,0,0,0.16) !important; }}
-    [data-testid="stChatInput"] textarea {{ color: {t['text']} !important; font-weight: 500 !important; }}
-    [data-testid="stChatInput"] textarea::placeholder {{ color: {t['placeholder']} !important; }}
+    [data-testid="stChatInput"] textarea,
+    [data-testid="stChatInputTextArea"] {{
+        color: {t['write_color']} !important;
+        -webkit-text-fill-color: {t['write_color']} !important;
+        caret-color: {t['write_color']} !important;
+        font-weight: 600 !important;
+    }}
+    [data-testid="stChatInput"] textarea::placeholder,
+    [data-testid="stChatInputTextArea"]::placeholder {{
+        color: {t['placeholder']} !important;
+        -webkit-text-fill-color: {t['placeholder']} !important;
+        opacity: 0.85 !important;
+    }}
     [data-testid="stChatInput"] button {{ color: {t['accent']} !important; }}
     [data-testid="stSpinner"] > div {{ background: {t['badge_bg']}; border: 1.5px solid {t['badge_border']}; padding: 8px 16px; border-radius: 18px; color: {t['badge_text']} !important; font-weight: 600; display: inline-flex; align-items: center; }}
     .welcome-card {{ background: {t['msg_bg']}; border: 1.5px solid {t['msg_border']}; border-radius: 22px; padding: 22px; margin: 16px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.10); }}
