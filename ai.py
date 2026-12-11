@@ -5,11 +5,10 @@ from google.genai import types
 from groq import Groq
 import streamlit as st
 
-# 1. Sayfa ayarları (Her zaman ilk satırda olmalı)
+# 1. Sayfa ayarları
 st.set_page_config(page_title="Niko:ALLSTAR", page_icon="🦄", layout="wide")
 
 
-# API istemcilerini önbelleğe al (Sayfa açılışını yavaşlatmaması için sadece gerekince çağrılır)
 @st.cache_resource
 def get_clients():
     gem = genai.Client(api_key=st.secrets["API_KEY"], http_options={"timeout": 4.0})
@@ -57,3 +56,57 @@ def yeni_sohbet_olustur():
     st.session_state.chats[yeni_id] = {
         "title": "Yeni Sohbet",
         "messages": [],
+    }
+    st.session_state.active_chat_id = yeni_id
+
+
+if "chats" not in st.session_state:
+    st.session_state.chats = {}
+    yeni_sohbet_olustur()
+
+if "active_chat_id" not in st.session_state or st.session_state.active_chat_id not in st.session_state.chats:
+    if st.session_state.chats:
+        st.session_state.active_chat_id = list(st.session_state.chats.keys())[-1]
+    else:
+        yeni_sohbet_olustur()
+
+if "bg_effect" not in st.session_state:
+    st.session_state.bg_effect = "Sade (Efektsiz)"
+
+
+# --- HAFİF VE HIZLI YAĞMUR EFEKTİ ÜRETİCİ ---
+@st.cache_data
+def arka_plan_efekti_html(efekt_adi: str) -> str:
+    if efekt_adi == "Sade (Efektsiz)":
+        return ""
+
+    rng = random.Random(42)
+    parcaciklar = []
+
+    if efekt_adi == "⭐ Yıldız Yağmuru":
+        semboller = ["⭐", "✨", "🌟"]
+        for _ in range(18):
+            left = rng.uniform(2, 96)
+            delay = rng.uniform(-8, 0)
+            dur = rng.uniform(4.5, 8.5)
+            size = rng.uniform(14, 24)
+            sym = rng.choice(semboller)
+            parcaciklar.append(
+                f"<span class='rain-item' style='left:{left:.1f}%;font-size:{size:.0f}px;"
+                f"animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s;'>{sym}</span>"
+            )
+
+    elif efekt_adi == "❄️ Kar Yağışı":
+        semboller = ["❄️", "❅", "❆"]
+        for _ in range(22):
+            left = rng.uniform(2, 96)
+            delay = rng.uniform(-10, 0)
+            dur = rng.uniform(6.0, 11.0)
+            size = rng.uniform(12, 22)
+            sym = rng.choice(semboller)
+            parcaciklar.append(
+                f"<span class='rain-item snow-item' style='left:{left:.1f}%;font-size:{size:.0f}px;"
+                f"animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s;'>{sym}</span>"
+            )
+
+    elif efekt_adi == "☄️ Meteor
