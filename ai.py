@@ -28,6 +28,19 @@ PREFERRED_GROQ = [
 BAD_GROQ_KEYWORDS = ["whisper", "guard", "tts", "embed", "safeguard", "playai", "orpheus"]
 
 
+def gemini_hata_ozeti(hata: str) -> str:
+    low = hata.lower()
+    if "429" in low or "quota" in low or "resource_exhausted" in low:
+        return "429 (Kota/Hız limiti doldu)"
+    if "404" in low or "not_found" in low:
+        return "404 (Model bulunamadı)"
+    if "401" in low or "403" in low or "api_key" in low or "api key" in low or "permission" in low:
+        return "API Anahtarı geçersiz veya yetkisiz"
+    if "503" in low or "overloaded" in low or "unavailable" in low:
+        return "503 (Sunucu yoğun)"
+    return hata[:70]
+
+
 def get_active_groq_models(client: Groq) -> list[str]:
     try:
         resp = client.models.list()
@@ -173,6 +186,7 @@ st.markdown(
     [data-testid="stChatInput"] button { color: #D63384 !important; }
     [data-testid="stSpinner"] > div { background: rgba(255,255,255,0.85); border: 1.5px solid rgba(255,255,255,0.95); padding: 8px 16px; border-radius: 18px; color: #B81D5B !important; font-weight: 600; display: inline-flex; align-items: center; }
     .model-badge { font-size: 0.78rem; color: #A61952; background: rgba(255,255,255,0.9); border: 1px solid rgba(255,182,210,0.8); padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 8px; font-weight: 700; }
+    .fallback-note { font-size: 0.74rem; color: #7A2E4D; background: rgba(255, 240, 245, 0.85); border-left: 3px solid #D63384; padding: 5px 10px; border-radius: 8px; margin-top: 6px; }
     .effect-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 0; }
     .rain-item { position: absolute; top: -10vh; opacity: 0.85; user-select: none; will-change: transform; animation: fallDown linear infinite; }
     .snow-item { color: #FFFFFF; text-shadow: 0 0 6px rgba(255,182,210,0.9); animation-name: snowFall; }
@@ -213,6 +227,11 @@ for msg in active_messages:
                 f"<div class='model-badge'>🌸 Aktif Motor: {msg['model_used']}</div>",
                 unsafe_allow_html=True,
             )
+            if msg.get("fallback_note"):
+                st.markdown(
+                    f"<div class='fallback-note'>ℹ️ Gemini geçiş nedeni: {msg['fallback_note']}</div>",
+                    unsafe_allow_html=True,
+                )
 
 if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     baslik_degisti = False
@@ -230,6 +249,9 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
     with st.chat_message("assistant"):
         with st.spinner("🦄🌸🎀 Niko atölyede düşünüyor..."):
             ans, engine, gem_ok = "", "", False
+            gem_errors = []
+            fallback_note = ""
+
             try:
                 gemini_client, groq_client = get_clients()
             except Exception as err:
@@ -266,10 +288,12 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                         ans = st.write_stream(iter(chunks)) or "".join(chunks)
                         engine = f"Google Gemini ({gm})"
                         gem_ok = True
-                except Exception:
+                except Exception as gem_err:
+                    gem_errors.append(f"{gm}: {gemini_hata_ozeti(str(gem_err))}")
                     continue
 
             if not gem_ok:
+                fallback_note = " | ".join(gem_errors) if gem_errors else "Gemini yanıt vermedi"
                 grq_ok, last_err = False, ""
                 for gm in get_active_groq_models(groq_client):
                     try:
@@ -310,7 +334,20 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                 f"<div class='model-badge'>🌸 Aktif Motor: {engine}</div>",
                 unsafe_allow_html=True,
             )
-            active_messages.append({"role": "assistant", "content": ans, "model_used": engine})
+            if fallback_note:
+                st.markdown(
+                    f"<div class='fallback-note'>ℹ️ Gemini geçiş nedeni: {fallback_note}</div>",
+                    unsafe_allow_html=True,
+                )
+
+            active_messages.append(
+                {
+                    "role": "assistant",
+                    "content": ans,
+                    "model_used": engine,
+                    "fallback_note": fallback_note,
+                }
+            )
 
     if baslik_degisti:
         st.rerun()
