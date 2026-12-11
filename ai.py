@@ -17,7 +17,13 @@ def get_clients():
     return gem, grq
 
 
-GEMINI_MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+PREFERRED_GEMINI = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+]
+BAD_GEMINI_KEYWORDS = ["embed", "imagen", "veo", "tts", "audio", "live", "aqa"]
+
 PREFERRED_GROQ = [
     "llama-3.1-8b-instant",
     "openai/gpt-oss-20b",
@@ -28,17 +34,21 @@ PREFERRED_GROQ = [
 BAD_GROQ_KEYWORDS = ["whisper", "guard", "tts", "embed", "safeguard", "playai", "orpheus"]
 
 
-def gemini_hata_ozeti(hata: str) -> str:
-    low = hata.lower()
-    if "429" in low or "quota" in low or "resource_exhausted" in low:
-        return "429 (Kota/Hız limiti doldu)"
-    if "404" in low or "not_found" in low:
-        return "404 (Model bulunamadı)"
-    if "401" in low or "403" in low or "api_key" in low or "api key" in low or "permission" in low:
-        return "API Anahtarı geçersiz veya yetkisiz"
-    if "503" in low or "overloaded" in low or "unavailable" in low:
-        return "503 (Sunucu yoğun)"
-    return hata[:70]
+def get_active_gemini_models(client) -> list[str]:
+    try:
+        live = []
+        for item in client.models.list():
+            name = getattr(item, "name", "").replace("models/", "")
+            low = name.lower()
+            if "gemini" in low and not any(b in low for b in BAD_GEMINI_KEYWORDS):
+                live.append(name)
+        if live:
+            ordered = [m for m in PREFERRED_GEMINI if m in live]
+            flashes = [m for m in live if "flash" in m.lower() and m not in ordered]
+            return ordered + flashes[:3]
+    except Exception:
+        pass
+    return list(PREFERRED_GEMINI)
 
 
 def get_active_groq_models(client: Groq) -> list[str]:
@@ -56,6 +66,19 @@ def get_active_groq_models(client: Groq) -> list[str]:
     except Exception:
         pass
     return list(PREFERRED_GROQ)
+
+
+def gemini_hata_ozeti(hata: str) -> str:
+    low = hata.lower()
+    if "429" in low or "quota" in low or "resource_exhausted" in low:
+        return "429 (Kota/Hız limiti doldu)"
+    if "404" in low or "not_found" in low:
+        return "404 (Model bulunamadı)"
+    if "401" in low or "403" in low or "api_key" in low or "api key" in low or "permission" in low:
+        return "API Anahtarı geçersiz veya yetkisiz"
+    if "503" in low or "overloaded" in low or "unavailable" in low:
+        return "503 (Sunucu yoğun)"
+    return hata[:70]
 
 
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
@@ -258,7 +281,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya soru sor..."):
                 st.error(f"API anahtarları yüklenemedi (Secrets kontrol et): {err}")
                 st.stop()
 
-            for gm in GEMINI_MODELS:
+            for gm in get_active_gemini_models(gemini_client):
                 if gem_ok:
                     break
                 try:
