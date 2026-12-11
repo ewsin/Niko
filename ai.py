@@ -5,18 +5,17 @@ from google.genai import types
 from groq import Groq
 import streamlit as st
 
-# Sayfa tasarımı (Gemini benzeri geniş ve ferah yerleşim)
+# 1. Sayfa ayarları (Her zaman ilk satırda olmalı)
 st.set_page_config(page_title="Niko:ALLSTAR", page_icon="🦄", layout="wide")
 
 
+# API istemcilerini önbelleğe al (Sayfa açılışını yavaşlatmaması için sadece gerekince çağrılır)
 @st.cache_resource
 def get_clients():
     gem = genai.Client(api_key=st.secrets["API_KEY"], http_options={"timeout": 4.0})
     grq = Groq(api_key=st.secrets["GROQ_API_KEY"], timeout=4.0)
     return gem, grq
 
-
-gemini_client, groq_client = get_clients()
 
 # Model Tanımları
 GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
@@ -52,44 +51,9 @@ KİMLİK VE KURALLAR:
 - "sistem", "hangi sistem", "hangi model" veya "nereden alıyorsun" denirse hangi sağlayıcı ve modelden yanıt verdiğini açıkça söyle."""
 
 
-# --- SOHBET YÖNETİMİ (SESSION STATE) ---
+# --- SOHBET YÖNETİMİ ---
 def yeni_sohbet_olustur():
     yeni_id = str(uuid.uuid4())[:8]
     st.session_state.chats[yeni_id] = {
         "title": "Yeni Sohbet",
         "messages": [],
-    }
-    st.session_state.active_chat_id = yeni_id
-
-
-if "chats" not in st.session_state:
-    st.session_state.chats = {}
-    yeni_sohbet_olustur()
-
-if "active_chat_id" not in st.session_state or st.session_state.active_chat_id not in st.session_state.chats:
-    if st.session_state.chats:
-        st.session_state.active_chat_id = list(st.session_state.chats.keys())[-1]
-    else:
-        yeni_sohbet_olustur()
-
-if "bg_effect" not in st.session_state:
-    st.session_state.bg_effect = "Sade (Efektsiz)"
-
-
-# --- YAĞMUR GİBİ AKAN ARKA PLAN EFEKTİ ÜRETİCİ ---
-def arka_plan_efekti_html(efekt_adi: str) -> str:
-    if efekt_adi == "Sade (Efektsiz)":
-        return ""
-
-    rng = random.Random(42)  # Sayfa yenilense de akış düzeni bozulmasın
-    parcaciklar = []
-
-    if efekt_adi == "⭐ Yıldız Yağmuru":
-        semboller = ["⭐", "✨", "🌟", "✦"]
-        for _ in range(32):
-            left = rng.uniform(0, 98)
-            delay = rng.uniform(-10, 0)
-            dur = rng.uniform(4.5, 9.5)
-            size = rng.uniform(14, 26)
-            sym = rng.choice(semboller)
-            parcaciklar.append
