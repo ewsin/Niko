@@ -82,7 +82,7 @@ def gemini_hata_ozeti(hata: str) -> str:
     if "404" in low or "not_found" in low:
         return "404 (Model bulunamadı)"
     if "401" in low or "403" in low or "api_key" in low or "api key" in low or "permission" in low:
-        return "API Anahtarı geçersiz veya yetkisiz"
+        return "API Anahtarı geçersiz veya Imagen izni yok"
     if "503" in low or "overloaded" in low or "unavailable" in low:
         return "503 (Sunucu yoğun)"
     return hata[:70]
@@ -100,6 +100,9 @@ KİMLİK VE KURALLAR:
 
 if "uploader_key" not in st.session_state:
     st.session_state.uploader_key = 0
+
+if "image_mode" not in st.session_state:
+    st.session_state.image_mode = False
 
 
 def yeni_sohbet():
@@ -193,6 +196,14 @@ with st.sidebar:
                 st.rerun()
 
     st.markdown("---")
+    st.markdown("#### 🎨 Görsel Üretim Modu")
+    st.session_state.image_mode = st.toggle(
+        "🎨 Sadece Görsel Çiz (Imagen)",
+        value=st.session_state.image_mode,
+        help="Açık olduğunda Niko her yazdığını resme dönüştürür!"
+    )
+
+    st.markdown("---")
     st.markdown("#### 🎨 Arka Plan")
     secenekler = list(EFEKTLER.keys())
     st.session_state.bg_effect = st.radio(
@@ -251,7 +262,7 @@ if not active_messages:
         """
         <div style="background:rgba(255,255,255,0.68);border:1.5px solid rgba(255,255,255,0.95);border-radius:22px;padding:22px;margin:16px 0;box-shadow:0 6px 20px rgba(214,51,132,0.09);">
             <h3 style="color:#B81D5B;margin-top:0;">Selam patron! Atölye hazır. 🛠️</h3>
-            <p style="color:#4A152C;margin-bottom:0;">Arduino, sensörler veya kod mantığı hakkında soru sorabilir; alttaki kutudan devrenin ya da hata ekranının fotoğrafını yükleyip kontrol ettirebilirsin.</p>
+            <p style="color:#4A152C;margin-bottom:0;">Arduino, sensörler veya kod mantığı hakkında soru sorabilir; fotoğraf yükleyebilir veya <b>bana devre/robot görseli çizdirebilirsin!</b> 🎨🤖</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -262,6 +273,8 @@ for msg in active_messages:
         if msg.get("image_bytes"):
             st.image(msg["image_bytes"], width=260)
         st.markdown(msg["content"])
+        if msg.get("generated_image_bytes"):
+            st.image(msg["generated_image_bytes"], caption="Niko Tarafından Çizildi 🎨✨", use_container_width=True)
         if msg["role"] == "assistant" and "model_used" in msg:
             st.markdown(
                 f"<div class='model-badge'>🌸 Aktif Motor: {msg['model_used']}</div>",
@@ -269,20 +282,20 @@ for msg in active_messages:
             )
             if msg.get("fallback_note"):
                 st.markdown(
-                    f"<div class='fallback-note'>ℹ️ Gemini geçiş nedeni: {msg['fallback_note']}</div>",
+                    f"<div class='fallback-note'>ℹ️ Bilgi/Durum: {msg['fallback_note']}</div>",
                     unsafe_allow_html=True,
                 )
 
 # --- FOTOĞRAF YÜKLEME ALANI ---
 uploaded_file = st.file_uploader(
-    "📸 Devre veya Kod Fotoğrafı Ekle (İsteğe Bağlı)",
+    "📸 İncelemem İçin Fotoğraf Ekle (İsteğe Bağlı)",
     type=["png", "jpg", "jpeg", "webp"],
     key=f"img_up_{st.session_state.uploader_key}",
 )
 if uploaded_file is not None:
     st.image(uploaded_file, caption="Gönderilmeye hazır fotoğraf", width=180)
 
-if prompt := st.chat_input("Niko'ya bir görev ver, soru sor veya yüklediğin fotoğrafı anlat..."):
+if prompt := st.chat_input("Niko'ya bir görev ver, soru sor veya 'bana bir robot çiz' de..."):
     baslik_degisti = False
     if active_chat["title"] == "Yeni Sohbet":
         temiz = prompt.strip().replace("\n", " ")
@@ -303,14 +316,19 @@ if prompt := st.chat_input("Niko'ya bir görev ver, soru sor veya yüklediğin f
         user_entry["image_mime"] = img_mime
     active_messages.append(user_entry)
 
-    is_sys = any(k in prompt.lower() for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
-    recent = active_messages[-4:]
+    # Görsel üretim algılama
+    image_keywords = ["çiz", "resmini", "görsel", "tasarla", "fotoğraf oluştur", "resim çiz", "draw", "generate image", "create a picture", "picture of", "illustration", "şema çiz", "breadboard çiz", "robot çiz", "devre resmi", "çizim yap"]
+    prompt_lower = prompt.lower()
+    is_image_request = st.session_state.image_mode or (
+        any(k in prompt_lower for k in image_keywords) and not any(k in prompt_lower for k in ["bu resim", "görselde ne", "hatayı bul", "incele", "analiz et", "bak"])
+    )
 
     with st.chat_message("assistant"):
-        with st.spinner("🦄🌸🎀 Niko atölyede inceliyor..."):
+        with st.spinner("🦄🌸🎀 Niko atölyede çiziyor..." if is_image_request else "🦄🌸🎀 Niko atölyede düşünüyor..."):
             ans, engine, gem_ok = "", "", False
             gem_errors = []
             fallback_note = ""
+            gen_img_bytes = None
 
             try:
                 gemini_client, groq_client = get_clients()
@@ -318,97 +336,138 @@ if prompt := st.chat_input("Niko'ya bir görev ver, soru sor veya yüklediğin f
                 st.error(f"API anahtarları yüklenemedi (Secrets kontrol et): {err}")
                 st.stop()
 
-            for gm in get_active_gemini_models(gemini_client):
-                if gem_ok:
-                    break
+            if is_image_request:
+                # --- GÖRSEL ÜRETİM (IMAGEN 3) ---
                 try:
-                    ep = (
-                        f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gm}) üzerinden verdiğini açıkça yaz.]"
-                        if is_sys
-                        else prompt
+                    # Niko'nun atölye ruhuyla promptu zenginleştirelim
+                    enhanced_prompt = (
+                        f"{prompt}. High quality, detailed visual, educational robotics workshop style, "
+                        f"Arduino, electronics, breadboard, wires, TEKNOFEST robot prototyping aesthetic, clear view."
                     )
-                    contents = []
-                    for i, m in enumerate(recent):
-                        role = "user" if m["role"] == "user" else "model"
-                        txt = ep if i == len(recent) - 1 else m["content"]
-                        parts = []
-                        if m.get("image_bytes"):
-                            parts.append(
-                                types.Part.from_bytes(
-                                    data=m["image_bytes"],
-                                    mime_type=m.get("image_mime", "image/jpeg"),
-                                )
-                            )
-                        parts.append(types.Part.from_text(text=txt))
-                        contents.append(types.Content(role=role, parts=parts))
+                    st.write("🎨 Görsel hazırlanıyor, fırçalar çalışıyor patron...")
+                    
+                    response = gemini_client.models.generate_images(
+                        model="imagen-3.0-generate-002",
+                        prompt=enhanced_prompt,
+                        config=types.GenerateImagesConfig(
+                            number_of_images=1,
+                            aspect_ratio="1:1",
+                            output_mime_type="image/jpeg"
+                        )
+                    )
+                    img_obj = response.generated_images[0].image
+                    if hasattr(img_obj, "image_bytes"):
+                        gen_img_bytes = img_obj.image_bytes
+                    elif hasattr(img_obj, "bytes"):
+                        gen_img_bytes = img_obj.bytes
+                    else:
+                        gen_img_bytes = img_obj
 
-                    stream = gemini_client.models.generate_content_stream(
-                        model=gm,
-                        contents=contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=sistem_komutu,
-                            temperature=0.75,
-                            max_output_tokens=320,
-                        ),
-                    )
-                    chunks = [c.text for c in stream if c.text]
-                    if chunks:
-                        ans = st.write_stream(iter(chunks)) or "".join(chunks)
-                        engine = f"Google Gemini ({gm})"
-                        gem_ok = True
-                except Exception as gem_err:
-                    gem_errors.append(f"{gm}: {gemini_hata_ozeti(str(gem_err))}")
-                    continue
+                    ans = f"Tamamdır patron! İstediğin **'{prompt}'** görselini atölyede çizdim! 🎨✨ Bak bakalım nasıl olmuş:"
+                    st.image(gen_img_bytes, caption="Niko Tarafından Çizildi 🎨✨", use_container_width=True)
+                    engine = "Google Imagen 3 (imagen-3.0-generate-002)"
+                    gem_ok = True
+                except Exception as img_err:
+                    gem_errors.append(f"Imagen: {gemini_hata_ozeti(str(img_err))}")
+                    fallback_note = f"Imagen 3 çizim hatası: {gemini_hata_ozeti(str(img_err))}"
+                    is_image_request = False # Metin modeline düş
 
             if not gem_ok:
-                fallback_note = " | ".join(gem_errors) if gem_errors else "Gemini yanıt vermedi"
-                grq_ok, last_err = False, ""
-                has_img = img_bytes is not None
+                # --- NORMAL METİN / ARDUINO / CEVAP MOTORU ---
+                is_sys = any(k in prompt.lower() for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
+                recent = active_messages[-4:]
 
-                for gm in get_active_groq_models(groq_client, has_image=has_img):
+                for gm in get_active_gemini_models(gemini_client):
+                    if gem_ok:
+                        break
                     try:
-                        g_msgs = [{"role": "system", "content": sistem_komutu}]
-                        for i, m in enumerate(recent):
-                            txt = (
-                                f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için yanıtı Groq ({gm}) üzerinden verdiğini açıkça yaz.]"
-                                if (i == len(recent) - 1 and is_sys)
-                                else m["content"]
-                            )
-                            if i == len(recent) - 1 and has_img:
-                                b64_str = base64.b64encode(img_bytes).decode("utf-8")
-                                data_url = f"data:{img_mime};base64,{b64_str}"
-                                g_msgs.append(
-                                    {
-                                        "role": "user",
-                                        "content": [
-                                            {"type": "text", "text": txt},
-                                            {"type": "image_url", "image_url": {"url": data_url}},
-                                        ],
-                                    }
-                                )
-                            else:
-                                g_msgs.append({"role": m["role"], "content": txt})
-
-                        g_stream = groq_client.chat.completions.create(
-                            model=gm,
-                            messages=g_msgs,
-                            stream=True,
-                            temperature=0.75,
-                            max_tokens=320,
+                        ep = (
+                            f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gm}) üzerinden verdiğini açıkça yaz.]"
+                            if is_sys
+                            else prompt
                         )
-                        chunks = [c.choices[0].delta.content for c in g_stream if c.choices[0].delta.content]
+                        contents = []
+                        for i, m in enumerate(recent):
+                            role = "user" if m["role"] == "user" else "model"
+                            txt = ep if i == len(recent) - 1 else m["content"]
+                            parts = []
+                            if m.get("image_bytes"):
+                                parts.append(
+                                    types.Part.from_bytes(
+                                        data=m["image_bytes"],
+                                        mime_type=m.get("image_mime", "image/jpeg"),
+                                    )
+                                )
+                            parts.append(types.Part.from_text(text=txt))
+                            contents.append(types.Content(role=role, parts=parts))
+
+                        stream = gemini_client.models.generate_content_stream(
+                            model=gm,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                system_instruction=sistem_komutu,
+                                temperature=0.75,
+                                max_output_tokens=320,
+                            ),
+                        )
+                        chunks = [c.text for c in stream if c.text]
                         if chunks:
                             ans = st.write_stream(iter(chunks)) or "".join(chunks)
-                            engine = f"Groq ({gm}) [Yedek Devrede]"
-                            grq_ok = True
-                            break
-                    except Exception as e:
-                        last_err = str(e)
+                            engine = f"Google Gemini ({gm})"
+                            gem_ok = True
+                    except Exception as gem_err:
+                        gem_errors.append(f"{gm}: {gemini_hata_ozeti(str(gem_err))}")
+                        continue
 
-                if not grq_ok:
-                    ans = f"Patron şu an yedek Groq hattına bağlanamadık. (Detay: {last_err or 'Geçersiz anahtar'})"
-                    st.warning(ans)
-                    engine = "Bağlantı Bekleniyor"
+                if not gem_ok:
+                    fallback_note = " | ".join(gem_errors) if gem_errors else "Gemini yanıt vermedi"
+                    grq_ok, last_err = False, ""
+                    has_img = img_bytes is not None
+
+                    for gm in get_active_groq_models(groq_client, has_image=has_img):
+                        try:
+                            g_msgs = [{"role": "system", "content": sistem_komutu}]
+                            for i, m in enumerate(recent):
+                                txt = (
+                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için yanıtı Groq ({gm}) üzerinden verdiğini açıkça yaz.]"
+                                    if (i == len(recent) - 1 and is_sys)
+                                    else m["content"]
+                                )
+                                if i == len(recent) - 1 and has_img:
+                                    b64_str = base64.b64encode(img_bytes).decode("utf-8")
+                                    data_url = f"data:{img_mime};base64,{b64_str}"
+                                    g_msgs.append(
+                                        {
+                                            "role": "user",
+                                            "content": [
+                                                {"type": "text", "text": txt},
+                                                {"type": "image_url", "image_url": {"url": data_url}},
+                                            ],
+                                        }
+                                    )
+                                else:
+                                    g_msgs.append({"role": m["role"], "content": txt})
+
+                            g_stream = groq_client.chat.completions.create(
+                                model=gm,
+                                messages=g_msgs,
+                                stream=True,
+                                temperature=0.75,
+                                max_tokens=320,
+                            )
+                            chunks = [c.choices[0].delta.content for c in g_stream if c.choices[0].delta.content]
+                            if chunks:
+                                ans = st.write_stream(iter(chunks)) or "".join(chunks)
+                                engine = f"Groq ({gm}) [Yedek Devrede]"
+                                grq_ok = True
+                                break
+                        except Exception as e:
+                            last_err = str(e)
+
+                    if not grq_ok:
+                        ans = f"Patron şu an yedek Groq hattına bağlanamadık. (Detay: {last_err or 'Geçersiz anahtar'})"
+                        st.warning(ans)
+                        engine = "Bağlantı Bekleniyor"
 
             if is_sys and engine not in ans and "Bağlantı" not in engine:
                 note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
@@ -421,18 +480,20 @@ if prompt := st.chat_input("Niko'ya bir görev ver, soru sor veya yüklediğin f
             )
             if fallback_note:
                 st.markdown(
-                    f"<div class='fallback-note'>ℹ️ Gemini geçiş nedeni: {fallback_note}</div>",
+                    f"<div class='fallback-note'>ℹ️ Bilgi/Durum: {fallback_note}</div>",
                     unsafe_allow_html=True,
                 )
 
-            active_messages.append(
-                {
-                    "role": "assistant",
-                    "content": ans,
-                    "model_used": engine,
-                    "fallback_note": fallback_note,
-                }
-            )
+            assistant_entry = {
+                "role": "assistant",
+                "content": ans,
+                "model_used": engine,
+                "fallback_note": fallback_note,
+            }
+            if gen_img_bytes:
+                assistant_entry["generated_image_bytes"] = gen_img_bytes
+
+            active_messages.append(assistant_entry)
 
     if img_bytes is not None:
         st.session_state.uploader_key += 1
