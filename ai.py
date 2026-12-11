@@ -1,11 +1,8 @@
-import base64
 import random
-import urllib.parse
 import uuid
 from google import genai
 from google.genai import types
 from groq import Groq
-import requests
 import streamlit as st
 
 st.set_page_config(page_title="Niko:ALLSTAR", page_icon="🦄", layout="wide")
@@ -19,11 +16,6 @@ def get_clients():
     grq = Groq(api_key=grq_key, timeout=15.0)
     return gem, grq
 
-
-NANO_BANANA_MODELS = [
-    "gemini-2.5-flash-image",
-    "gemini-3-pro-image-preview",
-]
 
 PREFERRED_GEMINI = [
     "gemini-3.5-flash-lite",
@@ -87,58 +79,6 @@ def gemini_hata_ozeti(hata: str) -> str:
     return hata[:60]
 
 
-def fotograf_promptu_hazirla(client, ham_istek: str) -> str:
-    cevirilmis = ham_istek
-    try:
-        for gm in get_active_gemini_models(client)[:1]:
-            res = client.models.generate_content(
-                model=gm,
-                contents=(
-                    "Translate and expand this request into a detailed English real-life DSLR camera photograph "
-                    "prompt (max 40 words). Describe lighting, real textures, and natural environment. "
-                    "Return ONLY the English prompt, no quotes: "
-                    f"{ham_istek}"
-                ),
-            )
-            if res and res.text:
-                cevirilmis = res.text.strip()
-                break
-    except Exception:
-        pass
-
-    return (
-        f"Authentic real-life candid photograph of {cevirilmis}. "
-        "Shot on a 35mm DSLR camera, natural lighting, real physical materials, realistic shadows, "
-        "sharp focus, unedited documentary photography. "
-        "Strictly NO illustration, NO drawing, NO cartoon, NO anime, NO 3D render, NO CGI."
-    )
-
-
-def nano_banana_fotograf_uret(client, prompt_metni: str):
-    hatalar = []
-    for nb_model in NANO_BANANA_MODELS:
-        try:
-            res = client.models.generate_content(
-                model=nb_model,
-                contents=prompt_metni,
-                config=types.GenerateContentConfig(
-                    response_modalities=["TEXT", "IMAGE"],
-                ),
-            )
-            for cand in getattr(res, "candidates", []) or []:
-                content = getattr(cand, "content", None)
-                for part in getattr(content, "parts", []) or []:
-                    inline = getattr(part, "inline_data", None)
-                    if inline and getattr(inline, "data", None):
-                        raw = inline.data
-                        img_data = base64.b64decode(raw) if isinstance(raw, str) else raw
-                        if img_data:
-                            return img_data, f"Nano Banana ({nb_model})", hatalar
-        except Exception as err:
-            hatalar.append(f"{nb_model}: {gemini_hata_ozeti(str(err))}")
-    return None, "", hatalar
-
-
 sistem_komutu = """Senin adın "Niko". TEKNOFEST ve MEB Robot Yarışması'na hazırlanan öğrencilere Arduino öğreten hızlı, esprili ve atik bir atölye asistanısın.
 KİMLİK VE KURALLAR:
 - Kullanıcıya "patron" de.
@@ -163,9 +103,6 @@ if "active_id" not in st.session_state or st.session_state.active_id not in st.s
 
 if "bg_effect" not in st.session_state:
     st.session_state.bg_effect = "Sade"
-
-if "image_mode" not in st.session_state:
-    st.session_state.image_mode = False
 
 EFEKTLER = {
     "Sade": "🌸 Sade (Pembe Atölye)",
@@ -372,14 +309,6 @@ with st.sidebar:
                 st.rerun()
 
     st.markdown("---")
-    st.markdown("#### 📸 Nano Banana Fotoğraf Modu")
-    st.session_state.image_mode = st.toggle(
-        "📸 Sadece Gerçek Fotoğraf Çek",
-        value=st.session_state.image_mode,
-        help="Açık olduğunda Niko yazdığın her şeyi Nano Banana ile gerçek fotoğrafa dönüştürür.",
-    )
-
-    st.markdown("---")
     st.markdown("#### 🎨 Arka Plan & Efekt")
     secenekler = list(EFEKTLER.keys())
     st.session_state.bg_effect = st.radio(
@@ -408,26 +337,17 @@ if not active_messages:
         <div class="welcome-card">
             <h3>Selam patron! Atölye hazır. 🛠️</h3>
             <p>
-                Arduino ve kodlama sorularını sorabilir ya da <b>"masada duran çizgi izleyen robot fotoğrafı oluştur"</b>
-                diyerek Nano Banana motoruyla gerçekçi fotoğraflar çektirebilirsin! 📸
+                Arduino, sensörler, motor sürücüler veya kod mantığı hakkında ne takıldıysa sorabilirsin.
+                Sol menüden eski sohbetlerine dönebilir veya arka plan temasını değiştirebilirsin.
             </p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-for idx, msg in enumerate(active_messages):
+for msg in active_messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
-        if msg.get("generated_image_bytes"):
-            st.image(msg["generated_image_bytes"], caption="Niko • Nano Banana Kamerası 📸", use_container_width=True)
-            st.download_button(
-                label="⬇️ Fotoğrafı İndir",
-                data=msg["generated_image_bytes"],
-                file_name=f"niko_foto_{idx}.jpg",
-                mime="image/jpeg",
-                key=f"dl_{st.session_state.active_id}_{idx}",
-            )
         if msg["role"] == "assistant" and "model_used" in msg:
             st.markdown(
                 f"<div class='model-badge'>🌸 Aktif Motor: {msg['model_used']}</div>",
@@ -439,7 +359,7 @@ for idx, msg in enumerate(active_messages):
                     unsafe_allow_html=True,
                 )
 
-if prompt := st.chat_input("Niko'ya soru sor veya gerçek fotoğraf oluşturmasını iste..."):
+if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
     baslik_degisti = False
     if active_chat["title"] == "Yeni Sohbet":
         temiz = prompt.strip().replace("\n", " ")
@@ -450,16 +370,14 @@ if prompt := st.chat_input("Niko'ya soru sor veya gerçek fotoğraf oluşturmas�
     active_messages.append({"role": "user", "content": prompt})
 
     prompt_lower = prompt.lower()
-    visual_words = ["fotoğraf", "görsel", "resim", "resmi", "kare çek", "foto ", "photo", "image"]
-    is_image_request = st.session_state.image_mode or any(w in prompt_lower for w in visual_words)
+    is_sys = any(k in prompt_lower for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
+    recent = active_messages[-4:]
 
     with st.chat_message("assistant"):
-        spinner_txt = "📸 Nano Banana gerçek fotoğraf çekiyor..." if is_image_request else "🦄🌸🎀 Niko atölyede düşünüyor..."
-        with st.spinner(spinner_txt):
+        with st.spinner("🦄🌸🎀 Niko atölyede düşünüyor..."):
             ans, engine, done = "", "", False
             gem_errors = []
             fallback_note = ""
-            gen_img_bytes = None
 
             try:
                 gemini_client, groq_client = get_clients()
@@ -467,131 +385,77 @@ if prompt := st.chat_input("Niko'ya soru sor veya gerçek fotoğraf oluşturmas�
                 st.error(f"API anahtarları yüklenemedi (Secrets kontrol et): {err}")
                 st.stop()
 
-            if is_image_request:
-                real_photo_prompt = fotograf_promptu_hazirla(gemini_client, prompt)
-
-                # 1. Nano Banana (Google Gemini Native Image)
-                gen_img_bytes, nb_engine, nb_errs = nano_banana_fotograf_uret(gemini_client, real_photo_prompt)
-                if gen_img_bytes:
-                    ans = f"Buyur patron! İstediğin **'{prompt}'** gerçek fotoğraf karesini Nano Banana ile çektim: 📸"
-                    st.markdown(ans)
-                    st.image(gen_img_bytes, caption="Niko • Nano Banana Kamerası 📸", use_container_width=True)
-                    st.download_button(
-                        label="⬇️ Fotoğrafı İndir",
-                        data=gen_img_bytes,
-                        file_name=f"niko_foto_{len(active_messages)}.jpg",
-                        mime="image/jpeg",
-                        key=f"dl_now_{st.session_state.active_id}_{len(active_messages)}",
+            for gm in get_active_gemini_models(gemini_client):
+                if done:
+                    break
+                try:
+                    ep = (
+                        f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gm}) üzerinden verdiğini açıkça yaz.]"
+                        if is_sys
+                        else prompt
                     )
-                    engine = nb_engine
-                    done = True
-                else:
-                    gem_errors.extend(nb_errs)
+                    contents = [
+                        types.Content(
+                            role="user" if m["role"] == "user" else "model",
+                            parts=[types.Part.from_text(text=ep if i == len(recent) - 1 else m["content"])],
+                        )
+                        for i, m in enumerate(recent)
+                    ]
+                    stream = gemini_client.models.generate_content_stream(
+                        model=gm,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=sistem_komutu,
+                            temperature=0.75,
+                            max_output_tokens=320,
+                        ),
+                    )
+                    chunks = [c.text for c in stream if c.text]
+                    if chunks:
+                        ans = st.write_stream(iter(chunks)) or "".join(chunks)
+                        engine = f"Google Gemini ({gm})"
+                        done = True
+                except Exception as gem_err:
+                    gem_errors.append(f"{gm}: {gemini_hata_ozeti(str(gem_err))}")
 
-                # 2. Yedek Gerçekçi Fotoğraf Motoru (FLUX)
-                if not done:
-                    try:
-                        encoded = urllib.parse.quote(real_photo_prompt)
-                        seed = random.randint(1, 999999)
-                        url = f"https://image.pollinations.ai/p/{encoded}?width=1024&height=768&seed={seed}&model=flux&nologo=true"
-                        resp = requests.get(url, timeout=20.0)
-                        if resp.status_code == 200 and len(resp.content) > 1000:
-                            gen_img_bytes = resp.content
-                            ans = f"Buyur patron! İstediğin **'{prompt}'** gerçek fotoğraf karesini çektim: 📸"
-                            st.markdown(ans)
-                            st.image(gen_img_bytes, caption="Niko Kamerası 📸", use_container_width=True)
-                            st.download_button(
-                                label="⬇️ Fotoğrafı İndir",
-                                data=gen_img_bytes,
-                                file_name=f"niko_foto_{len(active_messages)}.jpg",
-                                mime="image/jpeg",
-                                key=f"dl_flux_{st.session_state.active_id}_{len(active_messages)}",
-                            )
-                            engine = "Niko Fotoğraf Motoru (FLUX)"
-                            if gem_errors:
-                                fallback_note = f"{gem_errors[0]} nedeniyle yedek fotoğraf motoru kullanıldı."
-                            done = True
-                        else:
-                            gem_errors.append("Yedek fotoğraf motoru yanıt vermedi.")
-                    except Exception as f_err:
-                        gem_errors.append(f"FLUX Hatası: {str(f_err)[:60]}")
-
-            # Metin yanıtı
             if not done:
-                is_sys = any(k in prompt_lower for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
-                recent = active_messages[-4:]
-
-                for gm in get_active_gemini_models(gemini_client):
-                    if done:
-                        break
+                fallback_note = " | ".join(gem_errors) if gem_errors else "Gemini yanıt vermedi"
+                last_err = ""
+                for gm in get_active_groq_models(groq_client):
                     try:
-                        ep = (
-                            f"{prompt}\n\n[Sistem Notu: Bu yanıtı Google Gemini ({gm}) üzerinden verdiğini açıkça yaz.]"
-                            if is_sys
-                            else prompt
-                        )
-                        contents = [
-                            types.Content(
-                                role="user" if m["role"] == "user" else "model",
-                                parts=[types.Part.from_text(text=ep if i == len(recent) - 1 else m["content"])],
+                        g_msgs = [{"role": "system", "content": sistem_komutu}]
+                        for i, m in enumerate(recent):
+                            txt = (
+                                f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için yanıtı Groq ({gm}) üzerinden verdiğini açıkça yaz.]"
+                                if (i == len(recent) - 1 and is_sys)
+                                else m["content"]
                             )
-                            for i, m in enumerate(recent)
-                        ]
-                        stream = gemini_client.models.generate_content_stream(
+                            g_msgs.append({"role": m["role"], "content": txt})
+                        g_stream = groq_client.chat.completions.create(
                             model=gm,
-                            contents=contents,
-                            config=types.GenerateContentConfig(
-                                system_instruction=sistem_komutu,
-                                temperature=0.75,
-                                max_output_tokens=320,
-                            ),
+                            messages=g_msgs,
+                            stream=True,
+                            temperature=0.75,
+                            max_tokens=320,
                         )
-                        chunks = [c.text for c in stream if c.text]
+                        chunks = [c.choices[0].delta.content for c in g_stream if c.choices[0].delta.content]
                         if chunks:
                             ans = st.write_stream(iter(chunks)) or "".join(chunks)
-                            engine = f"Google Gemini ({gm})"
+                            engine = f"Groq ({gm}) [Yedek Devrede]"
                             done = True
-                    except Exception as gem_err:
-                        gem_errors.append(f"{gm}: {gemini_hata_ozeti(str(gem_err))}")
+                            break
+                    except Exception as e:
+                        last_err = str(e)
 
                 if not done:
-                    fallback_note = " | ".join(gem_errors) if gem_errors else "Gemini yanıt vermedi"
-                    last_err = ""
-                    for gm in get_active_groq_models(groq_client):
-                        try:
-                            g_msgs = [{"role": "system", "content": sistem_komutu}]
-                            for i, m in enumerate(recent):
-                                txt = (
-                                    f"{prompt}\n\n[Sistem Notu: Gemini kotası dolu olduğu için yanıtı Groq ({gm}) üzerinden verdiğini açıkça yaz.]"
-                                    if (i == len(recent) - 1 and is_sys)
-                                    else m["content"]
-                                )
-                                g_msgs.append({"role": m["role"], "content": txt})
-                            g_stream = groq_client.chat.completions.create(
-                                model=gm,
-                                messages=g_msgs,
-                                stream=True,
-                                temperature=0.75,
-                                max_tokens=320,
-                            )
-                            chunks = [c.choices[0].delta.content for c in g_stream if c.choices[0].delta.content]
-                            if chunks:
-                                ans = st.write_stream(iter(chunks)) or "".join(chunks)
-                                engine = f"Groq ({gm}) [Yedek Devrede]"
-                                done = True
-                                break
-                        except Exception as e:
-                            last_err = str(e)
+                    ans = f"Patron şu an bağlantıda sorun var. (Detay: {last_err or 'API anahtarlarını kontrol et'})"
+                    st.warning(ans)
+                    engine = "Bağlantı Bekleniyor"
 
-                    if not done:
-                        ans = f"Patron şu an bağlantıda sorun var. (Detay: {last_err or 'API anahtarlarını kontrol et'})"
-                        st.warning(ans)
-                        engine = "Bağlantı Bekleniyor"
-
-                if is_sys and engine not in ans and "Bağlantı" not in engine:
-                    note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
-                    st.markdown(note)
-                    ans += note
+            if is_sys and engine not in ans and "Bağlantı" not in engine:
+                note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
+                st.markdown(note)
+                ans += note
 
             st.markdown(
                 f"<div class='model-badge'>🌸 Aktif Motor: {engine}</div>",
@@ -603,15 +467,14 @@ if prompt := st.chat_input("Niko'ya soru sor veya gerçek fotoğraf oluşturmas�
                     unsafe_allow_html=True,
                 )
 
-            assistant_entry = {
-                "role": "assistant",
-                "content": ans,
-                "model_used": engine,
-                "fallback_note": fallback_note,
-            }
-            if gen_img_bytes:
-                assistant_entry["generated_image_bytes"] = gen_img_bytes
-            active_messages.append(assistant_entry)
+            active_messages.append(
+                {
+                    "role": "assistant",
+                    "content": ans,
+                    "model_used": engine,
+                    "fallback_note": fallback_note,
+                }
+            )
 
     if baslik_degisti:
         st.rerun()
