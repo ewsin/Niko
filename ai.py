@@ -111,11 +111,12 @@ EFEKTLER = {
     "Meteor": "☄️ Meteor Yağmuru (Uzay)",
     "Emoji": "🦄 Emoji Yağmuru (Gökkuşağı)",
     "Dalga": "🌊 Oynatımlı Su Dalgası (Mavi)",
+    "GunBatimi": "🌅 Gerçek Gün Batımı (Batıp Doğan)",
     "Mavi": "💎 Buz Mavisi (Okyanus)",
     "Kirmizi": "🚦 Kavşak Kırmızısı (Alarm)",
     "Yesil": "🌿 Eko Yeşil (Devre Kartı)",
     "Mor": "🔮 Neon Mor (Siber Lab)",
-    "Turuncu": "🌅 Gün Batımı (Turuncu)",
+    "Turuncu": "🧡 Gün Batımı Tonu (Turuncu)",
     "Altin": "🏆 Şampiyonluk (Altın)",
     "Karanlik": "🖤 Gece Modu (Kömür)",
 }
@@ -138,6 +139,17 @@ def efekt_html_uret(kod: str) -> str:
             <svg class='wave-svg wave-front' viewBox='0 0 1440 320' preserveAspectRatio='none'>
                 <path fill='rgba(224, 242, 254, 0.28)' d='M0,256L80,245.3C160,235,320,213,480,218.7C640,224,800,256,960,250.7C1120,245,1280,203,1360,181.3L1440,160L1440,320L0,320Z'></path>
             </svg>
+        </div>
+        """
+
+    if kod == "GunBatimi":
+        return """
+        <div class='effect-layer sunset-layer'>
+            <div class='sunset-sky'></div>
+            <div class='sunset-glow'></div>
+            <div class='sunset-sun'></div>
+            <div class='sunset-horizon'></div>
+            <div class='sunset-reflection'></div>
         </div>
         """
 
@@ -296,6 +308,25 @@ def tema_css_uret(kod: str) -> str:
             "badge_border": "rgba(103, 232, 249, 0.45)",
             "note_bg": "rgba(10, 62, 92, 0.85)",
             "note_text": "#CFFAFE",
+        },
+        "GunBatimi": {
+            "bg": "linear-gradient(180deg, #F97316 0%, #FB7185 52%, #1E1B4B 100%)",
+            "sidebar": "rgba(24, 14, 38, 0.86)",
+            "sidebar_border": "rgba(253, 186, 116, 0.35)",
+            "text": "#FFF7ED",
+            "write_color": "#FDE68A",
+            "title": "#FEF08A",
+            "title_glow": "rgba(251, 146, 60, 0.55)",
+            "msg_bg": "rgba(28, 16, 42, 0.68)",
+            "msg_border": "rgba(253, 186, 116, 0.35)",
+            "input_bg": "rgba(28, 16, 42, 0.86)",
+            "placeholder": "#FDBA74",
+            "accent": "#FB923C",
+            "badge_bg": "rgba(42, 22, 56, 0.90)",
+            "badge_text": "#FEF08A",
+            "badge_border": "rgba(251, 146, 60, 0.50)",
+            "note_bg": "rgba(42, 22, 56, 0.84)",
+            "note_text": "#FFEDD5",
         },
         "Mavi": {
             "bg": "linear-gradient(135deg, #EFF8FF 0%, #BFE6FF 50%, #56B4F5 100%)",
@@ -477,10 +508,68 @@ def tema_css_uret(kod: str) -> str:
     .wave-back {{ animation: waveMoveLeft 14s linear infinite; opacity: 0.75; }}
     .wave-mid {{ animation: waveMoveRight 10s linear infinite; opacity: 0.85; }}
     .wave-front {{ animation: waveMoveLeft 7s linear infinite; opacity: 0.92; }}
+
+    .sunset-sky {{
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, #38BDF8 0%, #FDBA74 42%, #FB7185 74%, #312E81 100%);
+        animation: skyCycle 28s ease-in-out infinite;
+    }}
+    .sunset-glow {{
+        position: absolute; left: 50%; bottom: 14%; width: 78vw; height: 42vh;
+        transform: translateX(-50%); border-radius: 50%;
+        background: radial-gradient(circle, rgba(254,240,138,0.65) 0%, rgba(251,113,133,0.35) 45%, rgba(251,113,133,0) 75%);
+        filter: blur(18px);
+        animation: glowCycle 28s ease-in-out infinite;
+    }}
+    .sunset-sun {{
+        position: absolute; left: 50%; bottom: 16%; width: 120px; height: 120px;
+        margin-left: -60px; border-radius: 50%;
+        background: radial-gradient(circle, #FFFBEB 0%, #FDE047 38%, #F97316 78%, rgba(234,88,12,0) 100%);
+        box-shadow: 0 0 55px rgba(251, 146, 60, 0.95), 0 0 110px rgba(244, 63, 94, 0.55);
+        animation: sunArc 28s ease-in-out infinite;
+    }}
+    .sunset-horizon {{
+        position: absolute; left: 0; right: 0; bottom: 0; height: 22vh;
+        background: linear-gradient(180deg, rgba(15,23,42,0.18) 0%, rgba(15,23,42,0.78) 45%, rgba(6,10,24,0.96) 100%);
+    }}
+    .sunset-reflection {{
+        position: absolute; left: 50%; bottom: 3vh; width: 180px; height: 18vh;
+        transform: translateX(-50%);
+        background: repeating-linear-gradient(
+            to bottom,
+            rgba(254,240,138,0.45) 0px,
+            rgba(254,240,138,0.45) 5px,
+            rgba(251,113,133,0.08) 5px,
+            rgba(251,113,133,0.08) 12px
+        );
+        filter: blur(3px);
+        animation: sunArc 28s ease-in-out infinite;
+    }}
+
     .rain-item {{ position: absolute; top: -10vh; opacity: 0.88; user-select: none; will-change: transform; animation: fallDown linear infinite; }}
     .star-item {{ text-shadow: 0 0 10px rgba(253, 224, 71, 0.85); }}
     .snow-item {{ color: #FFFFFF; text-shadow: 0 0 8px rgba(255, 255, 255, 0.95); animation-name: snowFall; }}
     .meteor-item {{ position: absolute; top: -150px; width: 3px; border-radius: 999px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(244,114,182,0.9), #FFFFFF); box-shadow: 0 0 12px rgba(244,114,182,0.85); will-change: transform; animation: meteorFall linear infinite; }}
+
+    @keyframes sunArc {{
+        0%   {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }}
+        25%  {{ transform: translate3d(0, 14vh, 0) scale(1.12); opacity: 0.85; }}
+        50%  {{ transform: translate3d(24vw, 30vh, 0) scale(0.85); opacity: 0.12; }}
+        75%  {{ transform: translate3d(0, 14vh, 0) scale(1.06); opacity: 0.75; }}
+        100% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }}
+    }}
+    @keyframes skyCycle {{
+        0%   {{ filter: hue-rotate(0deg) brightness(1.02); }}
+        35%  {{ filter: hue-rotate(-18deg) brightness(0.78); }}
+        55%  {{ filter: hue-rotate(38deg) brightness(0.42); }}
+        80%  {{ filter: hue-rotate(-12deg) brightness(0.84); }}
+        100% {{ filter: hue-rotate(0deg) brightness(1.02); }}
+    }}
+    @keyframes glowCycle {{
+        0%   {{ opacity: 0.9; transform: translateX(-50%) scale(1); }}
+        50%  {{ opacity: 0.18; transform: translateX(-50%) scale(0.75); }}
+        100% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }}
+    }}
     @keyframes waveMoveLeft {{ 0% {{ transform: translate3d(0, 0, 0); }} 100% {{ transform: translate3d(-50vw, 0, 0); }} }}
     @keyframes waveMoveRight {{ 0% {{ transform: translate3d(-50vw, 0, 0); }} 100% {{ transform: translate3d(0, 0, 0); }} }}
     @keyframes fallDown {{ 0% {{ transform: translateY(-10vh) rotate(0deg); opacity: 0; }} 10% {{ opacity: 0.92; }} 90% {{ opacity: 0.88; }} 100% {{ transform: translateY(115vh) rotate(360deg); opacity: 0; }} }}
@@ -688,5 +777,3 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
 
     if baslik_degisti:
         st.rerun()
-
-# --- KOD SONU ---
