@@ -114,7 +114,7 @@ EFEKTLER = {
     "GunBatimi": "🌅 Gerçek Gün Batımı (Batıp Doğan)",
     "Mavi": "💎 Okyanus Derinliği (Mavi)",
     "Kirmizi": "🚦 Kavşak Alarmı (Kırmızı)",
-    "Yesil": "🌿 Eko Devre & Orman (Yeşil)",
+    "Yesil": "🌧️ Yağmurlu Orman (Yeşil)",
     "Mor": "🔮 Siber Ufuk (Mor)",
     "Turuncu": "🧡 Sıcak Ufuk & Bulut (Turuncu)",
     "Altin": "🏆 Şampiyonluk Işığı (Altın)",
@@ -179,10 +179,20 @@ def efekt_html_uret(kod: str) -> str:
 
     if kod == "Yesil":
         return """
-        <div class='effect-layer scene-eco'>
-            <div class='eco-pcb'></div>
-            <div class='eco-canopy'></div>
-            <div class='eco-pulse-ring'></div>
+        <div class='effect-layer scene-forest'>
+            <div class='forest-sky'></div>
+            <div class='forest-rays'></div>
+            <div class='forest-mist forest-mist-back'></div>
+            <svg class='forest-trees forest-far' viewBox='0 0 1440 420' preserveAspectRatio='none'>
+                <path fill='rgba(6, 56, 40, 0.72)' d='M0,420 L0,255 L45,190 L90,260 L135,175 L185,255 L235,165 L290,250 L340,185 L395,260 L450,160 L505,250 L560,180 L615,255 L675,155 L730,248 L790,175 L845,258 L905,162 L960,252 L1015,185 L1075,260 L1130,170 L1185,254 L1245,180 L1305,258 L1365,168 L1440,250 L1440,420 Z'></path>
+            </svg>
+            <svg class='forest-trees forest-mid' viewBox='0 0 1440 420' preserveAspectRatio='none'>
+                <path fill='rgba(4, 39, 29, 0.88)' d='M0,420 L0,295 L60,205 L118,300 L178,185 L242,298 L302,210 L365,305 L428,175 L492,296 L556,200 L618,304 L685,165 L748,295 L815,202 L878,304 L942,178 L1006,298 L1070,208 L1136,304 L1202,182 L1266,298 L1335,204 L1440,292 L1440,420 Z'></path>
+            </svg>
+            <div class='forest-mist forest-mist-front'></div>
+            <div class='forest-rain forest-rain-a'></div>
+            <div class='forest-rain forest-rain-b'></div>
+            <div class='forest-wet-floor'></div>
         </div>
         """
 
@@ -430,22 +440,22 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#FEE2E2",
         },
         "Yesil": {
-            "bg": "linear-gradient(180deg, #064E3B 0%, #065F46 55%, #022C22 100%)",
-            "sidebar": "rgba(8, 34, 22, 0.92)",
+            "bg": "linear-gradient(180deg, #0B241C 0%, #13382B 52%, #071712 100%)",
+            "sidebar": "rgba(6, 26, 20, 0.90)",
             "sidebar_border": "rgba(167, 243, 208, 0.28)",
             "text": "#ECFDF5",
             "write_color": "#6EE7B7",
             "title": "#A7F3D0",
             "title_glow": "rgba(52, 211, 153, 0.40)",
-            "msg_bg": "rgba(11, 48, 31, 0.76)",
+            "msg_bg": "rgba(9, 36, 27, 0.74)",
             "msg_border": "rgba(110, 231, 183, 0.34)",
-            "input_bg": "rgba(11, 48, 31, 0.92)",
+            "input_bg": "rgba(9, 36, 27, 0.90)",
             "placeholder": "#6EE7B7",
             "accent": "#10B981",
-            "badge_bg": "rgba(16, 68, 44, 0.94)",
+            "badge_bg": "rgba(13, 52, 39, 0.92)",
             "badge_text": "#A7F3D0",
             "badge_border": "rgba(52, 211, 153, 0.45)",
-            "note_bg": "rgba(16, 68, 44, 0.88)",
+            "note_bg": "rgba(13, 52, 39, 0.86)",
             "note_text": "#D1FAE5",
         },
         "Mor": {
@@ -590,10 +600,19 @@ def tema_css_uret(kod: str) -> str:
     .alarm-beacon-right {{ position: absolute; right: 8%; top: 18%; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(251,146,60,0.38), transparent 70%); filter: blur(18px); animation: beaconAlt 2.6s ease-in-out infinite reverse; }}
     .alarm-grid {{ position: absolute; inset: 0; background-image: linear-gradient(rgba(254,202,202,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(254,202,202,0.06) 1px, transparent 1px); background-size: 64px 64px; opacity: 0.6; }}
 
-    .scene-eco {{ background: linear-gradient(180deg, #064E3B 0%, #065F46 55%, #022C22 100%); }}
-    .eco-pcb {{ position: absolute; inset: 0; background-image: radial-gradient(rgba(110,231,183,0.22) 1.5px, transparent 1.5px), linear-gradient(rgba(52,211,153,0.08) 1px, transparent 1px); background-size: 36px 36px, 72px 72px; animation: driftSlow 26s linear infinite; }}
-    .eco-canopy {{ position: absolute; left: -10%; right: -10%; bottom: -18%; height: 42vh; border-radius: 50% 50% 0 0; background: radial-gradient(circle at 50% 20%, rgba(16,185,129,0.32), rgba(2,44,34,0.95) 75%); }}
-    .eco-pulse-ring {{ position: absolute; left: 50%; top: 52%; width: 320px; height: 320px; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid rgba(110,231,183,0.25); animation: ringExpand 6s ease-out infinite; }}
+    .scene-forest {{ background: linear-gradient(180deg, #0B241C 0%, #13382B 52%, #071712 100%); }}
+    .forest-sky {{ position: absolute; inset: 0; background: radial-gradient(circle at 50% 18%, rgba(167, 243, 208, 0.16), rgba(6, 36, 27, 0.55) 60%, rgba(4, 18, 13, 0.92) 100%); }}
+    .forest-rays {{ position: absolute; inset: -18%; background: repeating-linear-gradient(104deg, rgba(209, 250, 229, 0.08) 0px, rgba(209, 250, 229, 0.08) 26px, transparent 26px, transparent 115px); filter: blur(10px); transform-origin: top center; animation: forestRaySway 16s ease-in-out infinite; }}
+    .forest-trees {{ position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 52vh; min-height: 240px; pointer-events: none; }}
+    .forest-far {{ transform: translate3d(0, 8px, 0) scale(1.03); filter: blur(1.2px); }}
+    .forest-mid {{ transform: translate3d(0, 24px, 0) scale(1.06); }}
+    .forest-mist {{ position: absolute; left: -20%; right: -20%; height: 34vh; filter: blur(22px); pointer-events: none; }}
+    .forest-mist-back {{ bottom: 18vh; background: radial-gradient(ellipse at 50% 60%, rgba(167, 243, 208, 0.16), transparent 72%); animation: mistDriftLeft 24s ease-in-out infinite alternate; }}
+    .forest-mist-front {{ bottom: 2vh; background: radial-gradient(ellipse at 50% 70%, rgba(209, 250, 229, 0.14), transparent 75%); animation: mistDriftRight 18s ease-in-out infinite alternate; }}
+    .forest-rain {{ position: absolute; inset: -25% -15%; background-image: repeating-linear-gradient(102deg, rgba(209, 250, 229, 0.0) 0px, rgba(209, 250, 229, 0.0) 18px, rgba(209, 250, 229, 0.24) 19px, rgba(209, 250, 229, 0.0) 21px); background-size: 140px 260px; pointer-events: none; }}
+    .forest-rain-a {{ animation: rainPourA 0.85s linear infinite; opacity: 0.55; }}
+    .forest-rain-b {{ animation: rainPourB 1.25s linear infinite; opacity: 0.35; filter: blur(0.6px); }}
+    .forest-wet-floor {{ position: absolute; left: 0; right: 0; bottom: 0; height: 14vh; background: linear-gradient(180deg, rgba(6, 36, 27, 0.0), rgba(110, 231, 183, 0.12) 45%, rgba(3, 14, 10, 0.95) 100%); }}
 
     .scene-cyber {{ background: linear-gradient(180deg, #090314 0%, #2E1065 55%, #701A75 100%); }}
     .cyber-sky {{ position: absolute; inset: 0; background: radial-gradient(circle at 50% 38%, rgba(232,121,249,0.35), transparent 62%); }}
@@ -629,7 +648,11 @@ def tema_css_uret(kod: str) -> str:
     @keyframes bubbleRise {{ 0% {{ transform: translateY(0) scale(0.85); opacity: 0; }} 15% {{ opacity: 0.85; }} 100% {{ transform: translateY(-115vh) scale(1.2); opacity: 0; }} }}
     @keyframes alarmFlash {{ 0%, 100% {{ opacity: 0.45; }} 50% {{ opacity: 1; }} }}
     @keyframes beaconAlt {{ 0%, 100% {{ opacity: 0.25; transform: scale(0.95); }} 50% {{ opacity: 0.95; transform: scale(1.12); }} }}
-    @keyframes ringExpand {{ 0% {{ transform: translate(-50%, -50%) scale(0.4); opacity: 0.7; }} 100% {{ transform: translate(-50%, -50%) scale(1.9); opacity: 0; }} }}
+    @keyframes forestRaySway {{ 0%, 100% {{ transform: translateX(-2%) rotate(-1.5deg); opacity: 0.55; }} 50% {{ transform: translateX(3%) rotate(1.5deg); opacity: 0.95; }} }}
+    @keyframes mistDriftLeft {{ 0% {{ transform: translateX(-5%); }} 100% {{ transform: translateX(5%); }} }}
+    @keyframes mistDriftRight {{ 0% {{ transform: translateX(5%); }} 100% {{ transform: translateX(-5%); }} }}
+    @keyframes rainPourA {{ 0% {{ transform: translate3d(0, -140px, 0); }} 100% {{ transform: translate3d(-35px, 140px, 0); }} }}
+    @keyframes rainPourB {{ 0% {{ transform: translate3d(0, -220px, 0); }} 100% {{ transform: translate3d(-55px, 220px, 0); }} }}
     @keyframes sunBreath {{ 0%, 100% {{ transform: translateX(-50%) scale(0.96); opacity: 0.88; }} 50% {{ transform: translateX(-50%) scale(1.06); opacity: 1; }} }}
     @keyframes gridScroll {{ 0% {{ background-position: 0 0, 0 0; }} 100% {{ background-position: 0 0, 0 64px; }} }}
     @keyframes cloudDrift {{ 0% {{ transform: translateX(-4%); }} 100% {{ transform: translateX(4%); }} }}
