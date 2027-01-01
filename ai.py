@@ -164,28 +164,37 @@ SUCCESS_KEYWORDS = [
 ]
 
 
-def atmosfer_tepki_guncelle(metin: str, motor_hatasi: bool = False):
+def atmosfer_tepki_guncelle(metin: str, motor_hatasi: bool = False, kaynak: str = "user"):
     if not st.session_state.reactive_theme:
         return
     low = metin.lower()
     now = time.time()
-    if motor_hatasi or any(k in low for k in ERROR_KEYWORDS):
+
+    if kaynak == "user":
+        if any(k in low for k in ERROR_KEYWORDS):
+            st.session_state.override_effect = "Kirmizi"
+            st.session_state.override_until = now + 6.0
+            st.session_state.override_reason = "Derleme / Hata Alarmı"
+        elif any(k in low for k in SUCCESS_KEYWORDS):
+            st.session_state.override_effect = "Altin"
+            st.session_state.override_until = now + 6.0
+            st.session_state.override_reason = "Şampiyonluk Modu"
+            st.session_state.celebrate_until = now + 4.0
+    elif motor_hatasi:
         st.session_state.override_effect = "Kirmizi"
-        st.session_state.override_until = now + 22.0
-        st.session_state.override_reason = "Derleme / Hata Alarmı"
-    elif any(k in low for k in SUCCESS_KEYWORDS):
-        st.session_state.override_effect = "Altin"
-        st.session_state.override_until = now + 18.0
-        st.session_state.override_reason = "Şampiyonluk Modu"
-        st.session_state.celebrate_until = now + 8.0
+        st.session_state.override_until = now + 6.0
+        st.session_state.override_reason = "Bağlantı Alarmı"
 
 
 def aktif_tema_kodu() -> str:
     now = time.time()
-    if st.session_state.override_effect and now < st.session_state.override_until:
-        return st.session_state.override_effect
-    st.session_state.override_effect = None
-    st.session_state.override_reason = ""
+    if st.session_state.override_effect:
+        if now < st.session_state.override_until:
+            return st.session_state.override_effect
+        st.session_state.override_effect = None
+        st.session_state.override_until = 0.0
+        st.session_state.override_reason = ""
+        st.rerun()
     return st.session_state.bg_effect
 
 
@@ -858,7 +867,7 @@ if not active_messages:
             <h3>Selam patron! Atölye hazır. 🛠️</h3>
             <p>
                 Arduino, sensörler, motor sürücüler veya kod mantığı hakkında ne takıldıysa sorabilirsin.
-                Hata yapıştırırsan sahne alarm moduna geçer, "çalıştı" dersen şampiyonluk ışığı yanar.
+                Hata yapıştırırsan sahne 6 sn alarm moduna geçer ve sonra eski temaya döner.
             </p>
         </div>
         """,
@@ -888,7 +897,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
 
     st.chat_message("user").markdown(prompt)
     active_messages.append({"role": "user", "content": prompt})
-    atmosfer_tepki_guncelle(prompt)
+    atmosfer_tepki_guncelle(prompt, kaynak="user")
 
     prompt_lower = prompt.lower()
     is_sys = any(k in prompt_lower for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
@@ -972,14 +981,12 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
                     ans = f"Patron şu an bağlantıda sorun var. (Detay: {last_err or 'API anahtarlarını kontrol et'})"
                     st.warning(ans)
                     engine = "Bağlantı Bekleniyor"
-                    atmosfer_tepki_guncelle(ans, motor_hatasi=True)
+                    atmosfer_tepki_guncelle(ans, motor_hatasi=True, kaynak="assistant")
 
             if is_sys and engine not in ans and "Bağlantı" not in engine:
                 note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
                 st.markdown(note)
                 ans += note
-
-            atmosfer_tepki_guncelle(ans, motor_hatasi=("Bağlantı" in engine))
 
             st.markdown(
                 f"<div class='model-badge'>🌸 Aktif Motor: {engine}</div>",
