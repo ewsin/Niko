@@ -1,5 +1,7 @@
 import random
+import time
 import uuid
+from datetime import datetime
 from google import genai
 from google.genai import types
 from groq import Groq
@@ -104,6 +106,24 @@ if "active_id" not in st.session_state or st.session_state.active_id not in st.s
 if "bg_effect" not in st.session_state:
     st.session_state.bg_effect = "Sade"
 
+if "reactive_theme" not in st.session_state:
+    st.session_state.reactive_theme = True
+
+if "real_clock_sunset" not in st.session_state:
+    st.session_state.real_clock_sunset = False
+
+if "override_effect" not in st.session_state:
+    st.session_state.override_effect = None
+
+if "override_until" not in st.session_state:
+    st.session_state.override_until = 0.0
+
+if "override_reason" not in st.session_state:
+    st.session_state.override_reason = ""
+
+if "celebrate_until" not in st.session_state:
+    st.session_state.celebrate_until = 0.0
+
 EFEKTLER = {
     "Sade": "🌸 Sade (Pembe Atölye)",
     "Yildiz": "⭐ Yıldız Yağmuru (Gece Göğü)",
@@ -120,6 +140,89 @@ EFEKTLER = {
     "Altin": "🏆 Şampiyonluk Işığı (Altın)",
     "Karanlik": "🖤 Ay & Sis (Karanlık)",
 }
+
+ERROR_KEYWORDS = [
+    "error:",
+    "exit status",
+    "derleme hatası",
+    "expected",
+    "kısa devre",
+    "yanmıyor",
+    "çalışmıyor",
+    "hata verdi",
+    "429",
+    "404",
+]
+SUCCESS_KEYWORDS = [
+    "çalıştı",
+    "derlendi",
+    "tamamdır",
+    "başardık",
+    "hallettik",
+    "düzeldi",
+    "şampiyon",
+]
+
+
+def atmosfer_tepki_guncelle(metin: str, motor_hatasi: bool = False):
+    if not st.session_state.reactive_theme:
+        return
+    low = metin.lower()
+    now = time.time()
+    if motor_hatasi or any(k in low for k in ERROR_KEYWORDS):
+        st.session_state.override_effect = "Kirmizi"
+        st.session_state.override_until = now + 22.0
+        st.session_state.override_reason = "Derleme / Hata Alarmı"
+    elif any(k in low for k in SUCCESS_KEYWORDS):
+        st.session_state.override_effect = "Altin"
+        st.session_state.override_until = now + 18.0
+        st.session_state.override_reason = "Şampiyonluk Modu"
+        st.session_state.celebrate_until = now + 8.0
+
+
+def aktif_tema_kodu() -> str:
+    now = time.time()
+    if st.session_state.override_effect and now < st.session_state.override_until:
+        return st.session_state.override_effect
+    st.session_state.override_effect = None
+    st.session_state.override_reason = ""
+    return st.session_state.bg_effect
+
+
+def saat_modu_css() -> str:
+    if not st.session_state.real_clock_sunset or aktif_tema_kodu() != "GunBatimi":
+        return ""
+    saat = datetime.now().hour
+    if 6 <= saat < 9:
+        filter_val = "hue-rotate(-14deg) brightness(0.95) saturate(1.05)"
+    elif 9 <= saat < 17:
+        filter_val = "hue-rotate(-28deg) brightness(1.08) saturate(0.92)"
+    elif 17 <= saat < 20:
+        filter_val = "hue-rotate(0deg) brightness(1.0) saturate(1.18)"
+    else:
+        filter_val = "hue-rotate(42deg) brightness(0.45) saturate(0.85)"
+    return f"""
+    <style>
+    .sunset-sky {{ animation: none !important; filter: {filter_val} !important; }}
+    </style>
+    """
+
+
+def kutlama_html() -> str:
+    if time.time() >= st.session_state.celebrate_until:
+        return ""
+    rng = random.Random(int(st.session_state.celebrate_until))
+    parcalar = []
+    for _ in range(28):
+        x = rng.uniform(4, 96)
+        delay = rng.uniform(-1.2, 0.2)
+        dur = rng.uniform(2.2, 4.2)
+        ikon = rng.choice(["🏆", "✨", "🎉", "⚡", "💛"])
+        parcalar.append(
+            f"<span class='confetti-item' style='left:{x:.1f}%;"
+            f"animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s;'>{ikon}</span>"
+        )
+    return f"<div class='confetti-layer'>{''.join(parcalar)}</div>"
 
 
 @st.cache_data
@@ -576,8 +679,11 @@ def tema_css_uret(kod: str) -> str:
     .welcome-card p {{ color: {t['text']} !important; margin-bottom: 0; }}
     .model-badge {{ font-size: 0.78rem; color: {t['badge_text']}; background: {t['badge_bg']}; border: 1px solid {t['badge_border']}; padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 8px; font-weight: 700; }}
     .fallback-note {{ font-size: 0.74rem; color: {t['note_text']}; background: {t['note_bg']}; border-left: 3px solid {t['accent']}; padding: 5px 10px; border-radius: 8px; margin-top: 6px; }}
+    .mood-pill {{ font-size: 0.80rem; color: {t['badge_text']}; background: {t['badge_bg']}; border: 1px solid {t['badge_border']}; padding: 5px 12px; border-radius: 999px; display: inline-block; margin-bottom: 12px; font-weight: 700; }}
 
     .effect-layer {{ position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 0; }}
+    .confetti-layer {{ position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 3; }}
+    .confetti-item {{ position: absolute; top: -8vh; font-size: 22px; animation: confettiFall linear forwards; }}
     .wave-svg {{ position: fixed; left: 0; bottom: 0; width: 200vw; height: 34vh; min-height: 180px; will-change: transform; }}
     .wave-back {{ animation: waveMoveLeft 14s linear infinite; opacity: 0.75; }}
     .wave-mid {{ animation: waveMoveRight 10s linear infinite; opacity: 0.85; }}
@@ -639,6 +745,7 @@ def tema_css_uret(kod: str) -> str:
     .snow-item {{ color: #FFFFFF; text-shadow: 0 0 8px rgba(255, 255, 255, 0.95); animation-name: snowFall; }}
     .meteor-item {{ position: absolute; top: -150px; width: 3px; border-radius: 999px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(244,114,182,0.9), #FFFFFF); box-shadow: 0 0 12px rgba(244,114,182,0.85); will-change: transform; animation: meteorFall linear infinite; }}
 
+    @keyframes confettiFall {{ 0% {{ transform: translateY(-8vh) rotate(0deg); opacity: 0; }} 12% {{ opacity: 1; }} 100% {{ transform: translateY(108vh) rotate(540deg); opacity: 0; }} }}
     @keyframes sunArc {{ 0% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }} 25% {{ transform: translate3d(0, 14vh, 0) scale(1.12); opacity: 0.85; }} 50% {{ transform: translate3d(24vw, 30vh, 0) scale(0.85); opacity: 0.12; }} 75% {{ transform: translate3d(0, 14vh, 0) scale(1.06); opacity: 0.75; }} 100% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }} }}
     @keyframes skyCycle {{ 0% {{ filter: hue-rotate(0deg) brightness(1.02); }} 35% {{ filter: hue-rotate(-18deg) brightness(0.78); }} 55% {{ filter: hue-rotate(38deg) brightness(0.42); }} 80% {{ filter: hue-rotate(-12deg) brightness(0.84); }} 100% {{ filter: hue-rotate(0deg) brightness(1.02); }} }}
     @keyframes glowCycle {{ 0% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }} 50% {{ opacity: 0.18; transform: translateX(-50%) scale(0.75); }} 100% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }} }}
@@ -705,17 +812,44 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
+    st.session_state.reactive_theme = st.toggle(
+        "⚡ Sohbete Tepki Veren Sahne",
+        value=st.session_state.reactive_theme,
+    )
+    st.session_state.real_clock_sunset = st.toggle(
+        "🕒 Gerçek Saatle Gün Batımı",
+        value=st.session_state.real_clock_sunset,
+    )
+    if st.session_state.override_effect and st.button("↩️ Seçili Temaya Dön", use_container_width=True):
+        st.session_state.override_effect = None
+        st.session_state.override_until = 0.0
+        st.session_state.override_reason = ""
+        st.rerun()
 
-st.markdown(tema_css_uret(st.session_state.bg_effect), unsafe_allow_html=True)
 
-efekt_html = efekt_html_uret(st.session_state.bg_effect)
+aktif_tema = aktif_tema_kodu()
+st.markdown(tema_css_uret(aktif_tema), unsafe_allow_html=True)
+st.markdown(saat_modu_css(), unsafe_allow_html=True)
+
+efekt_html = efekt_html_uret(aktif_tema)
 if efekt_html:
     st.markdown(efekt_html, unsafe_allow_html=True)
+
+kutlama = kutlama_html()
+if kutlama:
+    st.markdown(kutlama, unsafe_allow_html=True)
 
 active_chat = st.session_state.chats[st.session_state.active_id]
 active_messages = active_chat["messages"]
 
 st.title("🦄 Niko:ALLSTAR")
+
+if st.session_state.override_reason:
+    kalan = max(0, int(st.session_state.override_until - time.time()))
+    st.markdown(
+        f"<div class='mood-pill'>⚡ Canlı Atmosfer: {st.session_state.override_reason} ({kalan} sn)</div>",
+        unsafe_allow_html=True,
+    )
 
 if not active_messages:
     st.markdown(
@@ -724,7 +858,7 @@ if not active_messages:
             <h3>Selam patron! Atölye hazır. 🛠️</h3>
             <p>
                 Arduino, sensörler, motor sürücüler veya kod mantığı hakkında ne takıldıysa sorabilirsin.
-                Sol menüden eski sohbetlerine dönebilir veya arka plan temasını değiştirebilirsin.
+                Hata yapıştırırsan sahne alarm moduna geçer, "çalıştı" dersen şampiyonluk ışığı yanar.
             </p>
         </div>
         """,
@@ -754,6 +888,7 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
 
     st.chat_message("user").markdown(prompt)
     active_messages.append({"role": "user", "content": prompt})
+    atmosfer_tepki_guncelle(prompt)
 
     prompt_lower = prompt.lower()
     is_sys = any(k in prompt_lower for k in ["sistem", "model", "flash", "gemini", "groq", "nereden"])
@@ -837,11 +972,14 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
                     ans = f"Patron şu an bağlantıda sorun var. (Detay: {last_err or 'API anahtarlarını kontrol et'})"
                     st.warning(ans)
                     engine = "Bağlantı Bekleniyor"
+                    atmosfer_tepki_guncelle(ans, motor_hatasi=True)
 
             if is_sys and engine not in ans and "Bağlantı" not in engine:
                 note = f"\n\n*Sistem Bilgisi:* Bu yanıt şu an **`{engine}`** üzerinden üretildi."
                 st.markdown(note)
                 ans += note
+
+            atmosfer_tepki_guncelle(ans, motor_hatasi=("Bağlantı" in engine))
 
             st.markdown(
                 f"<div class='model-badge'>🌸 Aktif Motor: {engine}</div>",
@@ -862,5 +1000,4 @@ if prompt := st.chat_input("Niko'ya bir görev ver veya Arduino sorusu sor..."):
                 }
             )
 
-    if baslik_degisti:
-        st.rerun()
+    st.rerun()
