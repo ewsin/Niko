@@ -112,13 +112,13 @@ EFEKTLER = {
     "Emoji": "🦄 Emoji Yağmuru (Gökkuşağı)",
     "Dalga": "🌊 Oynatımlı Su Dalgası (Mavi)",
     "GunBatimi": "🌅 Gerçek Gün Batımı (Batıp Doğan)",
-    "Mavi": "💎 Buz Mavisi (Okyanus)",
-    "Kirmizi": "🚦 Kavşak Kırmızısı (Alarm)",
-    "Yesil": "🌿 Eko Yeşil (Devre Kartı)",
-    "Mor": "🔮 Neon Mor (Siber Lab)",
-    "Turuncu": "🧡 Gün Batımı Tonu (Turuncu)",
-    "Altin": "🏆 Şampiyonluk (Altın)",
-    "Karanlik": "🖤 Gece Modu (Kömür)",
+    "Mavi": "💎 Okyanus Derinliği (Mavi)",
+    "Kirmizi": "🚦 Kavşak Alarmı (Kırmızı)",
+    "Yesil": "🌿 Eko Devre & Orman (Yeşil)",
+    "Mor": "🔮 Siber Ufuk (Mor)",
+    "Turuncu": "🧡 Sıcak Ufuk & Bulut (Turuncu)",
+    "Altin": "🏆 Şampiyonluk Işığı (Altın)",
+    "Karanlik": "🖤 Ay & Sis (Karanlık)",
 }
 
 
@@ -153,6 +153,76 @@ def efekt_html_uret(kod: str) -> str:
         </div>
         """
 
+    if kod == "Mavi":
+        return """
+        <div class='effect-layer scene-ocean'>
+            <div class='ocean-rays'></div>
+            <div class='ocean-surface'></div>
+            <span class='bubble' style='left:10%;width:14px;height:14px;animation-duration:9s;animation-delay:-2s;'></span>
+            <span class='bubble' style='left:24%;width:24px;height:24px;animation-duration:13s;animation-delay:-7s;'></span>
+            <span class='bubble' style='left:42%;width:10px;height:10px;animation-duration:8s;animation-delay:-4s;'></span>
+            <span class='bubble' style='left:59%;width:28px;height:28px;animation-duration:15s;animation-delay:-10s;'></span>
+            <span class='bubble' style='left:76%;width:16px;height:16px;animation-duration:10.5s;animation-delay:-3s;'></span>
+            <span class='bubble' style='left:90%;width:20px;height:20px;animation-duration:12s;animation-delay:-8s;'></span>
+        </div>
+        """
+
+    if kod == "Kirmizi":
+        return """
+        <div class='effect-layer scene-alarm'>
+            <div class='alarm-vignette'></div>
+            <div class='alarm-beacon-left'></div>
+            <div class='alarm-beacon-right'></div>
+            <div class='alarm-grid'></div>
+        </div>
+        """
+
+    if kod == "Yesil":
+        return """
+        <div class='effect-layer scene-eco'>
+            <div class='eco-pcb'></div>
+            <div class='eco-canopy'></div>
+            <div class='eco-pulse-ring'></div>
+        </div>
+        """
+
+    if kod == "Mor":
+        return """
+        <div class='effect-layer scene-cyber'>
+            <div class='cyber-sky'></div>
+            <div class='cyber-sun'></div>
+            <div class='cyber-floor'></div>
+        </div>
+        """
+
+    if kod == "Turuncu":
+        return """
+        <div class='effect-layer scene-dusk'>
+            <div class='dusk-sky'></div>
+            <div class='dusk-orb'></div>
+            <div class='dusk-clouds'></div>
+            <div class='dusk-ridge'></div>
+        </div>
+        """
+
+    if kod == "Altin":
+        return """
+        <div class='effect-layer scene-gold'>
+            <div class='gold-halo'></div>
+            <div class='gold-beams'></div>
+            <div class='gold-dust'></div>
+        </div>
+        """
+
+    if kod == "Karanlik":
+        return """
+        <div class='effect-layer scene-night'>
+            <div class='night-stars'></div>
+            <div class='night-moon'></div>
+            <div class='night-fog'></div>
+        </div>
+        """
+
     rng = random.Random(42)
     items = []
     if kod == "Meteor":
@@ -170,13 +240,6 @@ def efekt_html_uret(kod: str) -> str:
             "Yildiz": (["⭐", "✨", "🌟", "💫"], 22, 4.5, 8.5, 14, 24, "rain-item star-item"),
             "Kar": (["❄️", "❅", "❆", "•"], 26, 5.5, 10.5, 13, 24, "rain-item snow-item"),
             "Emoji": (["🦄", "🌸", "🎀", "💖", "🤖", "⚡"], 20, 4.0, 8.0, 18, 26, "rain-item"),
-            "Mavi": (["💧", "💎", "🌊", "🫧"], 18, 4.5, 8.5, 15, 24, "rain-item"),
-            "Kirmizi": (["🔴", "🚦", "🔥", "❤️"], 16, 4.5, 8.0, 15, 23, "rain-item"),
-            "Yesil": (["🟢", "🌿", "🍀", "⚡"], 18, 5.0, 9.0, 15, 24, "rain-item"),
-            "Mor": (["🔮", "💜", "✨", "👾"], 18, 4.5, 8.5, 15, 24, "rain-item"),
-            "Turuncu": (["🧡", "☀️", "🔥", "✨"], 16, 5.0, 8.5, 15, 23, "rain-item"),
-            "Altin": (["🏆", "🥇", "✨", "💛"], 16, 4.5, 8.0, 15, 24, "rain-item"),
-            "Karanlik": (["🌑", "✨", "🕯️", "•"], 16, 6.0, 10.0, 13, 20, "rain-item"),
         }
         syms, adet, s1, s2, b1, b2, cls = ayar[kod]
         for _ in range(adet):
@@ -329,26 +392,26 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#FFEDD5",
         },
         "Mavi": {
-            "bg": "linear-gradient(135deg, #EFF8FF 0%, #BFE6FF 50%, #56B4F5 100%)",
-            "sidebar": "rgba(235, 248, 255, 0.92)",
-            "sidebar_border": "rgba(255, 255, 255, 0.95)",
-            "text": "#0B2942",
-            "write_color": "#0369A1",
-            "title": "#075985",
-            "title_glow": "rgba(255, 255, 255, 0.92)",
-            "msg_bg": "rgba(255, 255, 255, 0.80)",
-            "msg_border": "rgba(186, 230, 253, 0.95)",
-            "input_bg": "rgba(255, 255, 255, 0.94)",
-            "placeholder": "#0284C7",
-            "accent": "#0284C7",
-            "badge_bg": "rgba(255, 255, 255, 0.94)",
-            "badge_text": "#0369A1",
-            "badge_border": "rgba(125, 211, 252, 0.85)",
-            "note_bg": "rgba(224, 242, 254, 0.92)",
-            "note_text": "#0C4A6E",
+            "bg": "linear-gradient(180deg, #0284C7 0%, #0369A1 45%, #082F49 100%)",
+            "sidebar": "rgba(7, 36, 59, 0.90)",
+            "sidebar_border": "rgba(186, 230, 253, 0.35)",
+            "text": "#F0F9FF",
+            "write_color": "#7DD3FC",
+            "title": "#BAE6FD",
+            "title_glow": "rgba(125, 211, 252, 0.45)",
+            "msg_bg": "rgba(9, 46, 75, 0.72)",
+            "msg_border": "rgba(186, 230, 253, 0.35)",
+            "input_bg": "rgba(9, 46, 75, 0.90)",
+            "placeholder": "#7DD3FC",
+            "accent": "#38BDF8",
+            "badge_bg": "rgba(12, 62, 99, 0.92)",
+            "badge_text": "#BAE6FD",
+            "badge_border": "rgba(125, 211, 252, 0.45)",
+            "note_bg": "rgba(12, 62, 99, 0.86)",
+            "note_text": "#E0F2FE",
         },
         "Kirmizi": {
-            "bg": "linear-gradient(145deg, #2B070B 0%, #6E111B 52%, #B91C1C 100%)",
+            "bg": "radial-gradient(circle at 50% 45%, #7F1D1D 0%, #2B070B 75%)",
             "sidebar": "rgba(38, 8, 12, 0.92)",
             "sidebar_border": "rgba(254, 202, 202, 0.28)",
             "text": "#FEF2F2",
@@ -367,7 +430,7 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#FEE2E2",
         },
         "Yesil": {
-            "bg": "linear-gradient(145deg, #072619 0%, #115336 52%, #1E8E5A 100%)",
+            "bg": "linear-gradient(180deg, #064E3B 0%, #065F46 55%, #022C22 100%)",
             "sidebar": "rgba(8, 34, 22, 0.92)",
             "sidebar_border": "rgba(167, 243, 208, 0.28)",
             "text": "#ECFDF5",
@@ -386,7 +449,7 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#D1FAE5",
         },
         "Mor": {
-            "bg": "linear-gradient(145deg, #1E0B36 0%, #4C1D95 52%, #7E22CE 100%)",
+            "bg": "linear-gradient(180deg, #090314 0%, #2E1065 55%, #701A75 100%)",
             "sidebar": "rgba(26, 10, 48, 0.92)",
             "sidebar_border": "rgba(216, 180, 254, 0.28)",
             "text": "#F5F3FF",
@@ -405,7 +468,7 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#EDE9FE",
         },
         "Turuncu": {
-            "bg": "linear-gradient(145deg, #3B1306 0%, #9A3412 52%, #EA580C 100%)",
+            "bg": "linear-gradient(180deg, #431407 0%, #9A3412 45%, #FDBA74 100%)",
             "sidebar": "rgba(50, 17, 7, 0.92)",
             "sidebar_border": "rgba(254, 215, 170, 0.28)",
             "text": "#FFF7ED",
@@ -424,7 +487,7 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#FFEDD5",
         },
         "Altin": {
-            "bg": "linear-gradient(145deg, #2B2106 0%, #785A0E 52%, #CA8A04 100%)",
+            "bg": "radial-gradient(circle at 50% 35%, #713F12 0%, #2B2106 72%, #110C02 100%)",
             "sidebar": "rgba(36, 28, 8, 0.92)",
             "sidebar_border": "rgba(254, 240, 138, 0.30)",
             "text": "#FEFCE8",
@@ -443,7 +506,7 @@ def tema_css_uret(kod: str) -> str:
             "note_text": "#FEF9C3",
         },
         "Karanlik": {
-            "bg": "linear-gradient(160deg, #090A0F 0%, #141720 55%, #1F2430 100%)",
+            "bg": "linear-gradient(180deg, #030712 0%, #0F172A 60%, #1E293B 100%)",
             "sidebar": "rgba(10, 12, 18, 0.94)",
             "sidebar_border": "rgba(148, 163, 184, 0.22)",
             "text": "#E2E8F0",
@@ -503,75 +566,76 @@ def tema_css_uret(kod: str) -> str:
     .welcome-card p {{ color: {t['text']} !important; margin-bottom: 0; }}
     .model-badge {{ font-size: 0.78rem; color: {t['badge_text']}; background: {t['badge_bg']}; border: 1px solid {t['badge_border']}; padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 8px; font-weight: 700; }}
     .fallback-note {{ font-size: 0.74rem; color: {t['note_text']}; background: {t['note_bg']}; border-left: 3px solid {t['accent']}; padding: 5px 10px; border-radius: 8px; margin-top: 6px; }}
+
     .effect-layer {{ position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 0; }}
     .wave-svg {{ position: fixed; left: 0; bottom: 0; width: 200vw; height: 34vh; min-height: 180px; will-change: transform; }}
     .wave-back {{ animation: waveMoveLeft 14s linear infinite; opacity: 0.75; }}
     .wave-mid {{ animation: waveMoveRight 10s linear infinite; opacity: 0.85; }}
     .wave-front {{ animation: waveMoveLeft 7s linear infinite; opacity: 0.92; }}
 
-    .sunset-sky {{
-        position: absolute; inset: 0;
-        background: linear-gradient(180deg, #38BDF8 0%, #FDBA74 42%, #FB7185 74%, #312E81 100%);
-        animation: skyCycle 28s ease-in-out infinite;
-    }}
-    .sunset-glow {{
-        position: absolute; left: 50%; bottom: 14%; width: 78vw; height: 42vh;
-        transform: translateX(-50%); border-radius: 50%;
-        background: radial-gradient(circle, rgba(254,240,138,0.65) 0%, rgba(251,113,133,0.35) 45%, rgba(251,113,133,0) 75%);
-        filter: blur(18px);
-        animation: glowCycle 28s ease-in-out infinite;
-    }}
-    .sunset-sun {{
-        position: absolute; left: 50%; bottom: 16%; width: 120px; height: 120px;
-        margin-left: -60px; border-radius: 50%;
-        background: radial-gradient(circle, #FFFBEB 0%, #FDE047 38%, #F97316 78%, rgba(234,88,12,0) 100%);
-        box-shadow: 0 0 55px rgba(251, 146, 60, 0.95), 0 0 110px rgba(244, 63, 94, 0.55);
-        animation: sunArc 28s ease-in-out infinite;
-    }}
-    .sunset-horizon {{
-        position: absolute; left: 0; right: 0; bottom: 0; height: 22vh;
-        background: linear-gradient(180deg, rgba(15,23,42,0.18) 0%, rgba(15,23,42,0.78) 45%, rgba(6,10,24,0.96) 100%);
-    }}
-    .sunset-reflection {{
-        position: absolute; left: 50%; bottom: 3vh; width: 180px; height: 18vh;
-        transform: translateX(-50%);
-        background: repeating-linear-gradient(
-            to bottom,
-            rgba(254,240,138,0.45) 0px,
-            rgba(254,240,138,0.45) 5px,
-            rgba(251,113,133,0.08) 5px,
-            rgba(251,113,133,0.08) 12px
-        );
-        filter: blur(3px);
-        animation: sunArc 28s ease-in-out infinite;
-    }}
+    .sunset-sky {{ position: absolute; inset: 0; background: linear-gradient(180deg, #38BDF8 0%, #FDBA74 42%, #FB7185 74%, #312E81 100%); animation: skyCycle 28s ease-in-out infinite; }}
+    .sunset-glow {{ position: absolute; left: 50%; bottom: 14%; width: 78vw; height: 42vh; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(254,240,138,0.65) 0%, rgba(251,113,133,0.35) 45%, rgba(251,113,133,0) 75%); filter: blur(18px); animation: glowCycle 28s ease-in-out infinite; }}
+    .sunset-sun {{ position: absolute; left: 50%; bottom: 16%; width: 120px; height: 120px; margin-left: -60px; border-radius: 50%; background: radial-gradient(circle, #FFFBEB 0%, #FDE047 38%, #F97316 78%, rgba(234,88,12,0) 100%); box-shadow: 0 0 55px rgba(251, 146, 60, 0.95), 0 0 110px rgba(244, 63, 94, 0.55); animation: sunArc 28s ease-in-out infinite; }}
+    .sunset-horizon {{ position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; background: linear-gradient(180deg, rgba(15,23,42,0.18) 0%, rgba(15,23,42,0.78) 45%, rgba(6,10,24,0.96) 100%); }}
+    .sunset-reflection {{ position: absolute; left: 50%; bottom: 3vh; width: 180px; height: 18vh; transform: translateX(-50%); background: repeating-linear-gradient(to bottom, rgba(254,240,138,0.45) 0px, rgba(254,240,138,0.45) 5px, rgba(251,113,133,0.08) 5px, rgba(251,113,133,0.08) 12px); filter: blur(3px); animation: sunArc 28s ease-in-out infinite; }}
+
+    .scene-ocean {{ background: linear-gradient(180deg, #0284C7 0%, #0369A1 45%, #082F49 100%); }}
+    .ocean-rays {{ position: absolute; inset: -15%; background: repeating-linear-gradient(108deg, rgba(224,242,254,0.16) 0px, rgba(224,242,254,0.16) 28px, transparent 28px, transparent 92px); filter: blur(8px); transform-origin: top center; animation: raySway 14s ease-in-out infinite; }}
+    .ocean-surface {{ position: absolute; left: 0; right: 0; top: 0; height: 22vh; background: linear-gradient(180deg, rgba(186,230,253,0.38), transparent); }}
+    .bubble {{ position: absolute; bottom: -40px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.85), rgba(125,211,252,0.18) 70%); box-shadow: inset 0 0 8px rgba(255,255,255,0.5); animation: bubbleRise linear infinite; }}
+
+    .scene-alarm {{ background: radial-gradient(circle at 50% 45%, #7F1D1D 0%, #2B070B 75%); }}
+    .alarm-vignette {{ position: absolute; inset: 0; box-shadow: inset 0 0 130px rgba(239,68,68,0.45); animation: alarmFlash 2.6s ease-in-out infinite; }}
+    .alarm-beacon-left {{ position: absolute; left: 8%; top: 18%; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(248,113,113,0.45), transparent 70%); filter: blur(18px); animation: beaconAlt 2.6s ease-in-out infinite; }}
+    .alarm-beacon-right {{ position: absolute; right: 8%; top: 18%; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(251,146,60,0.38), transparent 70%); filter: blur(18px); animation: beaconAlt 2.6s ease-in-out infinite reverse; }}
+    .alarm-grid {{ position: absolute; inset: 0; background-image: linear-gradient(rgba(254,202,202,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(254,202,202,0.06) 1px, transparent 1px); background-size: 64px 64px; opacity: 0.6; }}
+
+    .scene-eco {{ background: linear-gradient(180deg, #064E3B 0%, #065F46 55%, #022C22 100%); }}
+    .eco-pcb {{ position: absolute; inset: 0; background-image: radial-gradient(rgba(110,231,183,0.22) 1.5px, transparent 1.5px), linear-gradient(rgba(52,211,153,0.08) 1px, transparent 1px); background-size: 36px 36px, 72px 72px; animation: driftSlow 26s linear infinite; }}
+    .eco-canopy {{ position: absolute; left: -10%; right: -10%; bottom: -18%; height: 42vh; border-radius: 50% 50% 0 0; background: radial-gradient(circle at 50% 20%, rgba(16,185,129,0.32), rgba(2,44,34,0.95) 75%); }}
+    .eco-pulse-ring {{ position: absolute; left: 50%; top: 52%; width: 320px; height: 320px; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid rgba(110,231,183,0.25); animation: ringExpand 6s ease-out infinite; }}
+
+    .scene-cyber {{ background: linear-gradient(180deg, #090314 0%, #2E1065 55%, #701A75 100%); }}
+    .cyber-sky {{ position: absolute; inset: 0; background: radial-gradient(circle at 50% 38%, rgba(232,121,249,0.35), transparent 62%); }}
+    .cyber-sun {{ position: absolute; left: 50%; bottom: 26%; width: 210px; height: 210px; transform: translateX(-50%); border-radius: 50%; background: repeating-linear-gradient(to bottom, #FDE047 0px, #F472B6 24px, #C026D3 44px, rgba(192,38,211,0) 48px, #C026D3 54px); box-shadow: 0 0 60px rgba(232,121,249,0.65); animation: sunBreath 9s ease-in-out infinite; }}
+    .cyber-floor {{ position: absolute; left: -20%; right: -20%; bottom: 0; height: 34vh; background: linear-gradient(180deg, rgba(24,8,48,0.2), rgba(10,3,24,0.92)), repeating-linear-gradient(90deg, rgba(217,70,239,0.28) 0 2px, transparent 2px 64px), repeating-linear-gradient(0deg, rgba(34,211,238,0.22) 0 2px, transparent 2px 32px); transform: perspective(500px) rotateX(58deg); transform-origin: bottom; animation: gridScroll 5s linear infinite; }}
+
+    .scene-dusk {{ background: linear-gradient(180deg, #431407 0%, #9A3412 45%, #FDBA74 100%); }}
+    .dusk-orb {{ position: absolute; left: 50%; bottom: 22%; width: 170px; height: 170px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, #FFFBEB 0%, #FDE047 35%, #EA580C 80%, transparent 100%); box-shadow: 0 0 80px rgba(251,146,60,0.85); animation: sunBreath 12s ease-in-out infinite; }}
+    .dusk-clouds {{ position: absolute; left: -20%; right: -20%; bottom: 18%; height: 22vh; background: radial-gradient(ellipse at 25% 50%, rgba(254,215,170,0.35), transparent 60%), radial-gradient(ellipse at 75% 40%, rgba(251,146,60,0.32), transparent 65%); filter: blur(16px); animation: cloudDrift 18s ease-in-out infinite alternate; }}
+    .dusk-ridge {{ position: absolute; left: 0; right: 0; bottom: 0; height: 20vh; clip-path: polygon(0 65%, 14% 38%, 29% 72%, 47% 30%, 66% 68%, 83% 42%, 100% 74%, 100% 100%, 0 100%); background: linear-gradient(180deg, #270C05, #0F0503); }}
+
+    .scene-gold {{ background: radial-gradient(circle at 50% 35%, #713F12 0%, #2B2106 72%, #110C02 100%); }}
+    .gold-halo {{ position: absolute; left: 50%; top: 35%; width: 360px; height: 360px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(254,240,138,0.35), rgba(234,179,8,0.08) 55%, transparent 72%); filter: blur(14px); animation: sunBreath 8s ease-in-out infinite; }}
+    .gold-beams {{ position: absolute; inset: -30%; background: repeating-conic-gradient(from 0deg at 50% 35%, rgba(253,224,71,0.14) 0deg 8deg, transparent 8deg 24deg); animation: spinSlow 45s linear infinite; }}
+    .gold-dust {{ position: absolute; inset: 0; background-image: radial-gradient(rgba(254,249,195,0.55) 1.2px, transparent 1.2px); background-size: 54px 54px; animation: driftSlow 22s linear infinite; }}
+
+    .scene-night {{ background: linear-gradient(180deg, #030712 0%, #0F172A 60%, #1E293B 100%); }}
+    .night-stars {{ position: absolute; inset: 0; background-image: radial-gradient(rgba(248,250,252,0.65) 1px, transparent 1px), radial-gradient(rgba(148,163,184,0.4) 1px, transparent 1px); background-size: 90px 90px, 145px 145px; background-position: 0 0, 40px 60px; animation: twinkle 7s ease-in-out infinite; }}
+    .night-moon {{ position: absolute; right: 12%; top: 12%; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #F8FAFC 0%, #CBD5E1 65%, #475569 100%); box-shadow: 0 0 45px rgba(226,232,240,0.45), inset -14px -10px 20px rgba(15,23,42,0.45); }}
+    .night-fog {{ position: absolute; left: -15%; right: -15%; bottom: 0; height: 26vh; background: linear-gradient(180deg, transparent, rgba(15,23,42,0.75) 65%, rgba(2,6,23,0.95)); filter: blur(10px); animation: cloudDrift 20s ease-in-out infinite alternate; }}
 
     .rain-item {{ position: absolute; top: -10vh; opacity: 0.88; user-select: none; will-change: transform; animation: fallDown linear infinite; }}
     .star-item {{ text-shadow: 0 0 10px rgba(253, 224, 71, 0.85); }}
     .snow-item {{ color: #FFFFFF; text-shadow: 0 0 8px rgba(255, 255, 255, 0.95); animation-name: snowFall; }}
     .meteor-item {{ position: absolute; top: -150px; width: 3px; border-radius: 999px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(244,114,182,0.9), #FFFFFF); box-shadow: 0 0 12px rgba(244,114,182,0.85); will-change: transform; animation: meteorFall linear infinite; }}
 
-    @keyframes sunArc {{
-        0%   {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }}
-        25%  {{ transform: translate3d(0, 14vh, 0) scale(1.12); opacity: 0.85; }}
-        50%  {{ transform: translate3d(24vw, 30vh, 0) scale(0.85); opacity: 0.12; }}
-        75%  {{ transform: translate3d(0, 14vh, 0) scale(1.06); opacity: 0.75; }}
-        100% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }}
-    }}
-    @keyframes skyCycle {{
-        0%   {{ filter: hue-rotate(0deg) brightness(1.02); }}
-        35%  {{ filter: hue-rotate(-18deg) brightness(0.78); }}
-        55%  {{ filter: hue-rotate(38deg) brightness(0.42); }}
-        80%  {{ filter: hue-rotate(-12deg) brightness(0.84); }}
-        100% {{ filter: hue-rotate(0deg) brightness(1.02); }}
-    }}
-    @keyframes glowCycle {{
-        0%   {{ opacity: 0.9; transform: translateX(-50%) scale(1); }}
-        50%  {{ opacity: 0.18; transform: translateX(-50%) scale(0.75); }}
-        100% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }}
-    }}
+    @keyframes sunArc {{ 0% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }} 25% {{ transform: translate3d(0, 14vh, 0) scale(1.12); opacity: 0.85; }} 50% {{ transform: translate3d(24vw, 30vh, 0) scale(0.85); opacity: 0.12; }} 75% {{ transform: translate3d(0, 14vh, 0) scale(1.06); opacity: 0.75; }} 100% {{ transform: translate3d(-24vw, 0, 0) scale(1.0); opacity: 0.95; }} }}
+    @keyframes skyCycle {{ 0% {{ filter: hue-rotate(0deg) brightness(1.02); }} 35% {{ filter: hue-rotate(-18deg) brightness(0.78); }} 55% {{ filter: hue-rotate(38deg) brightness(0.42); }} 80% {{ filter: hue-rotate(-12deg) brightness(0.84); }} 100% {{ filter: hue-rotate(0deg) brightness(1.02); }} }}
+    @keyframes glowCycle {{ 0% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }} 50% {{ opacity: 0.18; transform: translateX(-50%) scale(0.75); }} 100% {{ opacity: 0.9; transform: translateX(-50%) scale(1); }} }}
     @keyframes waveMoveLeft {{ 0% {{ transform: translate3d(0, 0, 0); }} 100% {{ transform: translate3d(-50vw, 0, 0); }} }}
     @keyframes waveMoveRight {{ 0% {{ transform: translate3d(-50vw, 0, 0); }} 100% {{ transform: translate3d(0, 0, 0); }} }}
+    @keyframes raySway {{ 0%, 100% {{ transform: translateX(-3%) rotate(-2deg); }} 50% {{ transform: translateX(3%) rotate(2deg); }} }}
+    @keyframes bubbleRise {{ 0% {{ transform: translateY(0) scale(0.85); opacity: 0; }} 15% {{ opacity: 0.85; }} 100% {{ transform: translateY(-115vh) scale(1.2); opacity: 0; }} }}
+    @keyframes alarmFlash {{ 0%, 100% {{ opacity: 0.45; }} 50% {{ opacity: 1; }} }}
+    @keyframes beaconAlt {{ 0%, 100% {{ opacity: 0.25; transform: scale(0.95); }} 50% {{ opacity: 0.95; transform: scale(1.12); }} }}
+    @keyframes ringExpand {{ 0% {{ transform: translate(-50%, -50%) scale(0.4); opacity: 0.7; }} 100% {{ transform: translate(-50%, -50%) scale(1.9); opacity: 0; }} }}
+    @keyframes sunBreath {{ 0%, 100% {{ transform: translateX(-50%) scale(0.96); opacity: 0.88; }} 50% {{ transform: translateX(-50%) scale(1.06); opacity: 1; }} }}
+    @keyframes gridScroll {{ 0% {{ background-position: 0 0, 0 0; }} 100% {{ background-position: 0 0, 0 64px; }} }}
+    @keyframes cloudDrift {{ 0% {{ transform: translateX(-4%); }} 100% {{ transform: translateX(4%); }} }}
+    @keyframes driftSlow {{ 0% {{ transform: translateY(0); }} 100% {{ transform: translateY(-54px); }} }}
+    @keyframes spinSlow {{ 0% {{ transform: rotate(0deg); }} 100% {{ transform: rotate(360deg); }} }}
+    @keyframes twinkle {{ 0%, 100% {{ opacity: 0.55; }} 50% {{ opacity: 1; }} }}
     @keyframes fallDown {{ 0% {{ transform: translateY(-10vh) rotate(0deg); opacity: 0; }} 10% {{ opacity: 0.92; }} 90% {{ opacity: 0.88; }} 100% {{ transform: translateY(115vh) rotate(360deg); opacity: 0; }} }}
     @keyframes snowFall {{ 0% {{ transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0; }} 10% {{ opacity: 0.96; }} 50% {{ transform: translate3d(22px,55vh,0) rotate(180deg); }} 100% {{ transform: translate3d(-15px,115vh,0) rotate(360deg); opacity: 0; }} }}
     @keyframes meteorFall {{ 0% {{ transform: translate3d(0,-150px,0) rotate(25deg); opacity: 0; }} 10% {{ opacity: 1; }} 85% {{ opacity: 0.92; }} 100% {{ transform: translate3d(-45vw,120vh,0) rotate(25deg); opacity: 0; }} }}
