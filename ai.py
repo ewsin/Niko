@@ -110,6 +110,14 @@ EFEKTLER = {
     "Kar": "❄️ Kar Yağışı (Kış Akşamı)",
     "Meteor": "☄️ Meteor Yağmuru (Uzay)",
     "Emoji": "🦄 Emoji Yağmuru (Gökkuşağı)",
+    "Dalga": "🌊 Oynatımlı Su Dalgası (Mavi)",
+    "Mavi": "💎 Buz Mavisi (Okyanus)",
+    "Kirmizi": "🚦 Kavşak Kırmızısı (Alarm)",
+    "Yesil": "🌿 Eko Yeşil (Devre Kartı)",
+    "Mor": "🔮 Neon Mor (Siber Lab)",
+    "Turuncu": "🌅 Gün Batımı (Turuncu)",
+    "Altin": "🏆 Şampiyonluk (Altın)",
+    "Karanlik": "🖤 Gece Modu (Kömür)",
 }
 
 
@@ -117,6 +125,22 @@ EFEKTLER = {
 def efekt_html_uret(kod: str) -> str:
     if kod == "Sade":
         return ""
+
+    if kod == "Dalga":
+        return """
+        <div class='effect-layer wave-layer'>
+            <svg class='wave-svg wave-back' viewBox='0 0 1440 320' preserveAspectRatio='none'>
+                <path fill='rgba(125, 211, 252, 0.34)' d='M0,192L48,181.3C96,171,192,149,288,165.3C384,181,480,235,576,245.3C672,256,768,224,864,197.3C960,171,1056,149,1152,165.3C1248,181,1344,235,1392,261.3L1440,288L1440,320L0,320Z'></path>
+            </svg>
+            <svg class='wave-svg wave-mid' viewBox='0 0 1440 320' preserveAspectRatio='none'>
+                <path fill='rgba(56, 189, 248, 0.30)' d='M0,224L60,213.3C120,203,240,181,360,186.7C480,192,600,224,720,218.7C840,213,960,171,1080,160C1200,149,1320,171,1380,181.3L1440,192L1440,320L0,320Z'></path>
+            </svg>
+            <svg class='wave-svg wave-front' viewBox='0 0 1440 320' preserveAspectRatio='none'>
+                <path fill='rgba(224, 242, 254, 0.28)' d='M0,256L80,245.3C160,235,320,213,480,218.7C640,224,800,256,960,250.7C1120,245,1280,203,1360,181.3L1440,160L1440,320L0,320Z'></path>
+            </svg>
+        </div>
+        """
+
     rng = random.Random(42)
     items = []
     if kod == "Meteor":
@@ -134,6 +158,13 @@ def efekt_html_uret(kod: str) -> str:
             "Yildiz": (["⭐", "✨", "🌟", "💫"], 22, 4.5, 8.5, 14, 24, "rain-item star-item"),
             "Kar": (["❄️", "❅", "❆", "•"], 26, 5.5, 10.5, 13, 24, "rain-item snow-item"),
             "Emoji": (["🦄", "🌸", "🎀", "💖", "🤖", "⚡"], 20, 4.0, 8.0, 18, 26, "rain-item"),
+            "Mavi": (["💧", "💎", "🌊", "🫧"], 18, 4.5, 8.5, 15, 24, "rain-item"),
+            "Kirmizi": (["🔴", "🚦", "🔥", "❤️"], 16, 4.5, 8.0, 15, 23, "rain-item"),
+            "Yesil": (["🟢", "🌿", "🍀", "⚡"], 18, 5.0, 9.0, 15, 24, "rain-item"),
+            "Mor": (["🔮", "💜", "✨", "👾"], 18, 4.5, 8.5, 15, 24, "rain-item"),
+            "Turuncu": (["🧡", "☀️", "🔥", "✨"], 16, 5.0, 8.5, 15, 23, "rain-item"),
+            "Altin": (["🏆", "🥇", "✨", "💛"], 16, 4.5, 8.0, 15, 24, "rain-item"),
+            "Karanlik": (["🌑", "✨", "🕯️", "•"], 16, 6.0, 10.0, 13, 20, "rain-item"),
         }
         syms, adet, s1, s2, b1, b2, cls = ayar[kod]
         for _ in range(adet):
@@ -247,14 +278,166 @@ def tema_css_uret(kod: str) -> str:
             "note_bg": "rgba(250, 232, 255, 0.90)",
             "note_text": "#581C87",
         },
+        "Dalga": {
+            "bg": "linear-gradient(180deg, #06283D 0%, #0E4D72 52%, #137CA8 100%)",
+            "sidebar": "rgba(6, 36, 56, 0.90)",
+            "sidebar_border": "rgba(125, 211, 252, 0.30)",
+            "text": "#E0F7FF",
+            "write_color": "#67E8F9",
+            "title": "#7DD3FC",
+            "title_glow": "rgba(103, 232, 249, 0.45)",
+            "msg_bg": "rgba(7, 45, 70, 0.74)",
+            "msg_border": "rgba(125, 211, 252, 0.35)",
+            "input_bg": "rgba(7, 45, 70, 0.90)",
+            "placeholder": "#7DD3FC",
+            "accent": "#22D3EE",
+            "badge_bg": "rgba(10, 62, 92, 0.92)",
+            "badge_text": "#A5F3FC",
+            "badge_border": "rgba(103, 232, 249, 0.45)",
+            "note_bg": "rgba(10, 62, 92, 0.85)",
+            "note_text": "#CFFAFE",
+        },
+        "Mavi": {
+            "bg": "linear-gradient(135deg, #EFF8FF 0%, #BFE6FF 50%, #56B4F5 100%)",
+            "sidebar": "rgba(235, 248, 255, 0.92)",
+            "sidebar_border": "rgba(255, 255, 255, 0.95)",
+            "text": "#0B2942",
+            "write_color": "#0369A1",
+            "title": "#075985",
+            "title_glow": "rgba(255, 255, 255, 0.92)",
+            "msg_bg": "rgba(255, 255, 255, 0.80)",
+            "msg_border": "rgba(186, 230, 253, 0.95)",
+            "input_bg": "rgba(255, 255, 255, 0.94)",
+            "placeholder": "#0284C7",
+            "accent": "#0284C7",
+            "badge_bg": "rgba(255, 255, 255, 0.94)",
+            "badge_text": "#0369A1",
+            "badge_border": "rgba(125, 211, 252, 0.85)",
+            "note_bg": "rgba(224, 242, 254, 0.92)",
+            "note_text": "#0C4A6E",
+        },
+        "Kirmizi": {
+            "bg": "linear-gradient(145deg, #2B070B 0%, #6E111B 52%, #B91C1C 100%)",
+            "sidebar": "rgba(38, 8, 12, 0.92)",
+            "sidebar_border": "rgba(254, 202, 202, 0.28)",
+            "text": "#FEF2F2",
+            "write_color": "#FCA5A5",
+            "title": "#FECACA",
+            "title_glow": "rgba(248, 113, 113, 0.45)",
+            "msg_bg": "rgba(56, 12, 18, 0.78)",
+            "msg_border": "rgba(252, 165, 165, 0.35)",
+            "input_bg": "rgba(56, 12, 18, 0.92)",
+            "placeholder": "#FCA5A5",
+            "accent": "#EF4444",
+            "badge_bg": "rgba(82, 17, 25, 0.94)",
+            "badge_text": "#FECACA",
+            "badge_border": "rgba(248, 113, 113, 0.45)",
+            "note_bg": "rgba(82, 17, 25, 0.88)",
+            "note_text": "#FEE2E2",
+        },
+        "Yesil": {
+            "bg": "linear-gradient(145deg, #072619 0%, #115336 52%, #1E8E5A 100%)",
+            "sidebar": "rgba(8, 34, 22, 0.92)",
+            "sidebar_border": "rgba(167, 243, 208, 0.28)",
+            "text": "#ECFDF5",
+            "write_color": "#6EE7B7",
+            "title": "#A7F3D0",
+            "title_glow": "rgba(52, 211, 153, 0.40)",
+            "msg_bg": "rgba(11, 48, 31, 0.76)",
+            "msg_border": "rgba(110, 231, 183, 0.34)",
+            "input_bg": "rgba(11, 48, 31, 0.92)",
+            "placeholder": "#6EE7B7",
+            "accent": "#10B981",
+            "badge_bg": "rgba(16, 68, 44, 0.94)",
+            "badge_text": "#A7F3D0",
+            "badge_border": "rgba(52, 211, 153, 0.45)",
+            "note_bg": "rgba(16, 68, 44, 0.88)",
+            "note_text": "#D1FAE5",
+        },
+        "Mor": {
+            "bg": "linear-gradient(145deg, #1E0B36 0%, #4C1D95 52%, #7E22CE 100%)",
+            "sidebar": "rgba(26, 10, 48, 0.92)",
+            "sidebar_border": "rgba(216, 180, 254, 0.28)",
+            "text": "#F5F3FF",
+            "write_color": "#D8B4FE",
+            "title": "#E9D5FF",
+            "title_glow": "rgba(192, 132, 252, 0.45)",
+            "msg_bg": "rgba(42, 17, 74, 0.76)",
+            "msg_border": "rgba(216, 180, 254, 0.35)",
+            "input_bg": "rgba(42, 17, 74, 0.92)",
+            "placeholder": "#C4B5FD",
+            "accent": "#A855F7",
+            "badge_bg": "rgba(59, 24, 102, 0.94)",
+            "badge_text": "#E9D5FF",
+            "badge_border": "rgba(192, 132, 252, 0.45)",
+            "note_bg": "rgba(59, 24, 102, 0.88)",
+            "note_text": "#EDE9FE",
+        },
+        "Turuncu": {
+            "bg": "linear-gradient(145deg, #3B1306 0%, #9A3412 52%, #EA580C 100%)",
+            "sidebar": "rgba(50, 17, 7, 0.92)",
+            "sidebar_border": "rgba(254, 215, 170, 0.28)",
+            "text": "#FFF7ED",
+            "write_color": "#FDBA74",
+            "title": "#FED7AA",
+            "title_glow": "rgba(251, 146, 60, 0.45)",
+            "msg_bg": "rgba(74, 25, 10, 0.76)",
+            "msg_border": "rgba(253, 186, 116, 0.35)",
+            "input_bg": "rgba(74, 25, 10, 0.92)",
+            "placeholder": "#FDBA74",
+            "accent": "#F97316",
+            "badge_bg": "rgba(102, 35, 14, 0.94)",
+            "badge_text": "#FED7AA",
+            "badge_border": "rgba(251, 146, 60, 0.45)",
+            "note_bg": "rgba(102, 35, 14, 0.88)",
+            "note_text": "#FFEDD5",
+        },
+        "Altin": {
+            "bg": "linear-gradient(145deg, #2B2106 0%, #785A0E 52%, #CA8A04 100%)",
+            "sidebar": "rgba(36, 28, 8, 0.92)",
+            "sidebar_border": "rgba(254, 240, 138, 0.30)",
+            "text": "#FEFCE8",
+            "write_color": "#FDE047",
+            "title": "#FEF08A",
+            "title_glow": "rgba(250, 204, 21, 0.45)",
+            "msg_bg": "rgba(56, 43, 11, 0.78)",
+            "msg_border": "rgba(253, 224, 71, 0.36)",
+            "input_bg": "rgba(56, 43, 11, 0.92)",
+            "placeholder": "#FDE047",
+            "accent": "#EAB308",
+            "badge_bg": "rgba(77, 59, 14, 0.94)",
+            "badge_text": "#FEF08A",
+            "badge_border": "rgba(250, 204, 21, 0.48)",
+            "note_bg": "rgba(77, 59, 14, 0.88)",
+            "note_text": "#FEF9C3",
+        },
+        "Karanlik": {
+            "bg": "linear-gradient(160deg, #090A0F 0%, #141720 55%, #1F2430 100%)",
+            "sidebar": "rgba(10, 12, 18, 0.94)",
+            "sidebar_border": "rgba(148, 163, 184, 0.22)",
+            "text": "#E2E8F0",
+            "write_color": "#94A3B8",
+            "title": "#F8FAFC",
+            "title_glow": "rgba(226, 232, 240, 0.25)",
+            "msg_bg": "rgba(20, 24, 34, 0.82)",
+            "msg_border": "rgba(148, 163, 184, 0.25)",
+            "input_bg": "rgba(20, 24, 34, 0.94)",
+            "placeholder": "#64748B",
+            "accent": "#CBD5E1",
+            "badge_bg": "rgba(30, 36, 51, 0.95)",
+            "badge_text": "#E2E8F0",
+            "badge_border": "rgba(148, 163, 184, 0.35)",
+            "note_bg": "rgba(30, 36, 51, 0.88)",
+            "note_text": "#CBD5E1",
+        },
     }
     t = temalar.get(kod, temalar["Sade"])
     return f"""
     <style>
     .stApp {{ background: {t['bg']}; background-attachment: fixed; color: {t['text']}; }}
-    .main .block-container {{ max-width: 860px; padding-top: 2rem; }}
+    .main .block-container {{ max-width: 860px; padding-top: 2rem; position: relative; z-index: 1; }}
     header[data-testid="stHeader"] {{ background-color: transparent !important; }}
-    section[data-testid="stSidebar"] {{ background: {t['sidebar']} !important; border-right: 1.5px solid {t['sidebar_border']} !important; }}
+    section[data-testid="stSidebar"] {{ background: {t['sidebar']} !important; border-right: 1.5px solid {t['sidebar_border']} !important; z-index: 2; }}
     section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3,
     section[data-testid="stSidebar"] h4, section[data-testid="stSidebar"] p, section[data-testid="stSidebar"] span,
     section[data-testid="stSidebar"] label {{ color: {t['text']} !important; }}
@@ -290,10 +473,16 @@ def tema_css_uret(kod: str) -> str:
     .model-badge {{ font-size: 0.78rem; color: {t['badge_text']}; background: {t['badge_bg']}; border: 1px solid {t['badge_border']}; padding: 4px 12px; border-radius: 12px; display: inline-block; margin-top: 8px; font-weight: 700; }}
     .fallback-note {{ font-size: 0.74rem; color: {t['note_text']}; background: {t['note_bg']}; border-left: 3px solid {t['accent']}; padding: 5px 10px; border-radius: 8px; margin-top: 6px; }}
     .effect-layer {{ position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; z-index: 0; }}
+    .wave-svg {{ position: fixed; left: 0; bottom: 0; width: 200vw; height: 34vh; min-height: 180px; will-change: transform; }}
+    .wave-back {{ animation: waveMoveLeft 14s linear infinite; opacity: 0.75; }}
+    .wave-mid {{ animation: waveMoveRight 10s linear infinite; opacity: 0.85; }}
+    .wave-front {{ animation: waveMoveLeft 7s linear infinite; opacity: 0.92; }}
     .rain-item {{ position: absolute; top: -10vh; opacity: 0.88; user-select: none; will-change: transform; animation: fallDown linear infinite; }}
     .star-item {{ text-shadow: 0 0 10px rgba(253, 224, 71, 0.85); }}
     .snow-item {{ color: #FFFFFF; text-shadow: 0 0 8px rgba(255, 255, 255, 0.95); animation-name: snowFall; }}
     .meteor-item {{ position: absolute; top: -150px; width: 3px; border-radius: 999px; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(244,114,182,0.9), #FFFFFF); box-shadow: 0 0 12px rgba(244,114,182,0.85); will-change: transform; animation: meteorFall linear infinite; }}
+    @keyframes waveMoveLeft {{ 0% {{ transform: translate3d(0, 0, 0); }} 100% {{ transform: translate3d(-50vw, 0, 0); }} }}
+    @keyframes waveMoveRight {{ 0% {{ transform: translate3d(-50vw, 0, 0); }} 100% {{ transform: translate3d(0, 0, 0); }} }}
     @keyframes fallDown {{ 0% {{ transform: translateY(-10vh) rotate(0deg); opacity: 0; }} 10% {{ opacity: 0.92; }} 90% {{ opacity: 0.88; }} 100% {{ transform: translateY(115vh) rotate(360deg); opacity: 0; }} }}
     @keyframes snowFall {{ 0% {{ transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0; }} 10% {{ opacity: 0.96; }} 50% {{ transform: translate3d(22px,55vh,0) rotate(180deg); }} 100% {{ transform: translate3d(-15px,115vh,0) rotate(360deg); opacity: 0; }} }}
     @keyframes meteorFall {{ 0% {{ transform: translate3d(0,-150px,0) rotate(25deg); opacity: 0; }} 10% {{ opacity: 1; }} 85% {{ opacity: 0.92; }} 100% {{ transform: translate3d(-45vw,120vh,0) rotate(25deg); opacity: 0; }} }}
